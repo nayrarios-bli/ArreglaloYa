@@ -116,7 +116,6 @@ export class ServicesService {
 
   return data;
 }
-
 async decideCompletion(
   serviceId: string,
   clientId: string,
@@ -136,6 +135,7 @@ async decideCompletion(
       p_decision: decision,
     },
   );
+
 
   if (error?.code === 'P0002') {
     throw new NotFoundException('No se encontró el servicio.');
