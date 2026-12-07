@@ -27,6 +27,7 @@ export class ClientOffersPage implements OnInit {
   readonly loading = signal(true);
   readonly selecting = signal(false);
   readonly cancelling = signal(false);
+  readonly notice = signal('');
   readonly error = signal('');
   readonly selected = signal<SelectedOffer | null>(null);
   readonly workerProfiles = signal<Record<string, PublicWorkerProfile | null>>({});
@@ -99,7 +100,9 @@ export class ClientOffersPage implements OnInit {
       .subscribe({
         next: () => {
           this.cancelling.set(false);
-          this.loadOffers();
+          this.selected.set(null);
+          this.offers.set([]);
+          this.notice.set('Solicitud cancelada correctamente.');
         },
         error: (error: HttpErrorResponse) => {
           this.cancelling.set(false);

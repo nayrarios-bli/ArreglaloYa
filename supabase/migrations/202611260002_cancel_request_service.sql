@@ -72,6 +72,7 @@ as $$
 declare
   v_request public.repair_requests;
   v_service_id uuid;
+  v_service_status public.service_status;
 begin
   select * into v_request
   from public.repair_requests
@@ -91,11 +92,15 @@ begin
   where id = p_request_id
   returning * into v_request;
 
-  select id into v_service_id
+  select id, status into v_service_id, v_service_status
   from public.services
   where request_id = p_request_id;
 
   if v_service_id is not null then
+    if v_service_status not in ('scheduled', 'in_progress') then
+      raise exception 'REQUEST_NOT_CANCELLABLE' using errcode = '22023';
+    end if;
+
     update public.services
     set status = 'cancelled'
     where id = v_service_id;

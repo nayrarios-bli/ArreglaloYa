@@ -10,13 +10,6 @@
     <p role="status">
       Todavía no hay ofertas para esta solicitud.
     </p>
-    <button
-      type="button"
-      [disabled]="cancelling()"
-      (click)="cancelRequest()"
-    >
-      {{ cancelling() ? 'Cancelando…' : 'Cancelar solicitud' }}
-    </button>
   } @else {
     @for (offer of offers(); track offer.id) {
       <article class="offer-card">
@@ -72,6 +65,20 @@
         </button>
       </article>
     }
+  }
+
+  @if (!loading() && !error() && selected() === null) {
+    <button
+      type="button"
+      [disabled]="cancelling()"
+      (click)="cancelRequest()"
+    >
+      {{ cancelling() ? 'Cancelando…' : 'Cancelar solicitud' }}
+    </button>
+  }
+
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
   }
 
   @if (selected(); as result) {
