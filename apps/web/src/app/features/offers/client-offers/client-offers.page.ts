@@ -26,6 +26,8 @@ export class ClientOffersPage implements OnInit {
   readonly offers = signal<RequestOffer[]>([]);
   readonly loading = signal(true);
   readonly selecting = signal(false);
+  readonly cancelling = signal(false);
+  readonly notice = signal('');
   readonly error = signal('');
   readonly selected = signal<SelectedOffer | null>(null);
   readonly workerProfiles = signal<Record<string, PublicWorkerProfile | null>>({});
@@ -73,6 +75,38 @@ export class ClientOffersPage implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.error.set(this.errorMessage(error));
           this.selecting.set(false);
+        },
+      });
+  }
+
+  cancelRequest(): void {
+    if (!this.requestId || !this.accessToken || this.cancelling()) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      '¿Cancelar esta solicitud? No se podrán recibir más ofertas.',
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.cancelling.set(true);
+    this.error.set('');
+
+    this.api
+      .cancelRequest(this.requestId, this.accessToken)
+      .subscribe({
+        next: () => {
+          this.cancelling.set(false);
+          this.selected.set(null);
+          this.offers.set([]);
+          this.notice.set('Solicitud cancelada correctamente.');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cancelling.set(false);
+          this.error.set(this.errorMessage(error));
         },
       });
   }

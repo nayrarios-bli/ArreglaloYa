@@ -105,6 +105,10 @@ export class OffersService {
     }
   }
 
+  async cancelRequest(requestId: string, clientId: string) {
+    return this.offersRepository.cancelRequest(requestId, clientId);
+  }
+
   async listOffersForClient(
   requestId: string,
   clientId: string,
