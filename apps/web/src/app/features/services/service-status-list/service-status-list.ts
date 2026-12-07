@@ -90,6 +90,17 @@ export class ServiceStatusList implements OnInit {
     });
   }
 
+  cancelService(id: string) {
+    if (this.busy()) return;
+    if (!window.confirm('¿Cancelar este servicio? La solicitud asociada también se cancelará.')) return;
+    this.busy.set(true);
+    this.actionError.set('');
+    this.http.patch(`${API_URL}/services/${id}/cancel`, {}, { headers: this.headers() }).subscribe({
+      next: () => { this.busy.set(false); this.ngOnInit(); },
+      error: (error: HttpErrorResponse) => { this.busy.set(false); this.showActionError(error); },
+    });
+  }
+
   private showActionError(error: HttpErrorResponse) {
     this.actionError.set(error.error?.message ?? 'No se pudo completar la operación.');
     this.busy.set(false);

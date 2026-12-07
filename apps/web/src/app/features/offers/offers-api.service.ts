@@ -82,6 +82,21 @@ export class OffersApiService {
   );
 }
 
+cancelRequest(
+  requestId: string,
+  accessToken: string,
+): Observable<void> {
+  const headers = new HttpHeaders({
+    Authorization: `Bearer ${accessToken}`,
+  });
+
+  return this.http.patch<void>(
+    `${API_URL}/requests/${encodeURIComponent(requestId)}/cancel`,
+    {},
+    { headers },
+  );
+}
+
 selectOffer(
   requestId: string,
   offerId: string,

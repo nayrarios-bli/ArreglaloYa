@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Patch, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
@@ -20,5 +20,11 @@ export class ServiceHistoryController {
   @Roles('client')
   issueCode(@Req() req: AuthRequest, @Param('serviceId', ParseUUIDPipe) serviceId: string) {
     return this.services.issueCompletionCode(serviceId, req.user.id);
+  }
+
+  @Patch(':serviceId/cancel')
+  @Roles('client')
+  cancelService(@Req() req: AuthRequest, @Param('serviceId', ParseUUIDPipe) serviceId: string) {
+    return this.services.cancelService(serviceId, req.user.id);
   }
 }

@@ -8,9 +8,15 @@
     <p class="error" role="alert">{{ error() }}</p>
   } @else if (offers().length === 0) {
     <p role="status">
-      Todavía no hay ofertas. Puedes volver más tarde o cancelar la solicitud
-      desde las opciones de la solicitud.
+      Todavía no hay ofertas para esta solicitud.
     </p>
+    <button
+      type="button"
+      [disabled]="cancelling()"
+      (click)="cancelRequest()"
+    >
+      {{ cancelling() ? 'Cancelando…' : 'Cancelar solicitud' }}
+    </button>
   } @else {
     @for (offer of offers(); track offer.id) {
       <article class="offer-card">

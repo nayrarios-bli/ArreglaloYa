@@ -86,6 +86,31 @@ export class ServicesService {
     return data;
   }
 
+  async cancelService(serviceId: string, clientId: string) {
+    const { data, error } = await this.supabase.admin.rpc('cancel_service', {
+      p_service_id: serviceId,
+      p_client_id: clientId,
+    });
+
+    if (error) {
+      const message = error.message ?? '';
+
+      if (message.includes('SERVICE_NOT_FOUND')) {
+        throw new NotFoundException('El servicio no existe.');
+      }
+
+      if (message.includes('SERVICE_NOT_CANCELLABLE')) {
+        throw new ConflictException(
+          'El servicio no se puede cancelar en su estado actual.',
+        );
+      }
+
+      throw new InternalServerErrorException('No se pudo cancelar el servicio.');
+    }
+
+    return data;
+  }
+
   async issueCompletionCode(serviceId: string, clientId: string) {
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     const { data, error } = await this.supabase.admin.rpc('issue_service_completion_code', {

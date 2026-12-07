@@ -96,6 +96,18 @@
                     }
                   </section>
                 }
+                @if (!isWorker && (s.status === 'scheduled' || s.status === 'in_progress')) {
+                  <section class="service-action-panel">
+                    <h2>Cancelar servicio</h2>
+                    <button
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="cancelService(s.id)"
+                    >
+                      Cancelar servicio
+                    </button>
+                  </section>
+                }
                 @if (actionError()) {
                   <p role="alert">{{ actionError() }}</p>
                 }

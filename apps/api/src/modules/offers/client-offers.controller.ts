@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Req,
@@ -46,6 +47,14 @@ export class ClientOffersController {
       request.user.id,
     );
   }
+  @Patch(':requestId/cancel')
+  cancelRequest(
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.offersService.cancelRequest(requestId, request.user.id);
+  }
+
   @Get(':offerId/worker-profile')
 getWorkerProfile(
   @Param('requestId', ParseUUIDPipe) requestId: string,
