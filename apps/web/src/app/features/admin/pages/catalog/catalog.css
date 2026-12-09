@@ -1,0 +1,159 @@
+.catalog-panel {
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid var(--ay-border);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 10px 24px #16352c08;
+}
+
+.catalog-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--ay-border);
+}
+
+.catalog-tabs button {
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--ay-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.catalog-tabs button.active {
+  border-bottom-color: var(--ay-accent);
+  color: var(--ay-accent);
+  font-weight: 700;
+}
+
+.catalog-form {
+  display: grid;
+  gap: 14px;
+  max-width: 680px;
+  margin-bottom: 28px;
+}
+
+.catalog-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--ay-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.catalog-form input,
+.catalog-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid var(--ay-border);
+  border-radius: 8px;
+  color: var(--ay-text);
+  font: inherit;
+}
+
+.catalog-form textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.catalog-form input:focus,
+.catalog-form textarea:focus {
+  outline: 2px solid #b9d8cb;
+  border-color: var(--ay-accent);
+}
+
+.catalog-form small {
+  color: #a94444;
+  font-size: 11px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.catalog-list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+
+.catalog-list li > div {
+  flex: 1;
+  min-width: 180px;
+}
+
+.catalog-list p {
+  margin: 6px 0 0;
+  color: var(--ay-muted);
+  font-size: 13px;
+}
+
+.approve-button,
+.secondary-button,
+.cancel-button {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.approve-button {
+  border: 0;
+  background: var(--ay-accent);
+  color: white;
+  font-weight: 650;
+}
+
+.approve-button:hover {
+  background: var(--ay-accent-hover);
+}
+
+.secondary-button,
+.cancel-button {
+  border: 1px solid var(--ay-border);
+  background: white;
+  color: var(--ay-accent);
+}
+
+.secondary-button:hover,
+.cancel-button:hover {
+  background: var(--ay-tint);
+}
+
+.approve-button:disabled,
+.secondary-button:disabled,
+.cancel-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 650px) {
+  .catalog-panel {
+    padding: 16px;
+  }
+
+  .catalog-list li {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .catalog-list li > div {
+    flex-basis: 100%;
+  }
+}
