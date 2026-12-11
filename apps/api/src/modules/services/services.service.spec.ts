@@ -110,4 +110,28 @@ describe('ServicesService.listMine', () => {
     expect(result.find((item) => item.id === 'activo')?.contact_phone).toBe('70000000');
     expect(result.find((item) => item.id === 'cancelado')?.contact_phone).toBe(null);
   });
+
+  it('el historial empieza con la creación del servicio y luego sus eventos', async () => {
+    const rows = [
+      { id: 'activo', request_id: 'r1', client_id: CLIENT_ID, worker_id: WORKER_ID, status: 'scheduled', created_at: '2026-12-01T10:00:00Z' },
+    ];
+    const { service } = createService(undefined, {
+      profiles: [
+        { data: { role: 'client' }, error: null },
+        { data: [], error: null },
+      ],
+      services: [{ data: rows, error: null }],
+      repair_requests: [{ data: [], error: null }],
+      service_events: [
+        { data: [{ service_id: 'activo', event_type: 'schedule_agreed', created_at: '2026-12-02T10:00:00Z' }], error: null },
+      ],
+    });
+
+    const [item] = await service.listMine(CLIENT_ID);
+
+    expect(item.history).toEqual([
+      { status: 'scheduled', at: '2026-12-01T10:00:00Z' },
+      { status: 'schedule_agreed', at: '2026-12-02T10:00:00Z' },
+    ]);
+  });
 });

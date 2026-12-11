@@ -54,7 +54,9 @@ export class ServicesService {
       contact_phone: canShareContact(row.status)
         ? contacts.get(profile.role === 'client' ? row.worker_id : row.client_id) ?? null
         : null,
-      history: eventMap.get(row.id)?.length ? eventMap.get(row.id) : [{ status: 'scheduled', at: row.created_at }],
+      // HU-21: el historial siempre empieza con la creación del servicio,
+      // seguida de todos sus eventos (horario, cotizaciones, inicio, cierre).
+      history: [{ status: 'scheduled', at: row.created_at }, ...(eventMap.get(row.id) ?? [])],
     }));
   }
 
