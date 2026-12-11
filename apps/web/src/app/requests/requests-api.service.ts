@@ -10,6 +10,7 @@ export interface CreateRequestPayload {
   description: string;
   availableFrom?: string;
   availableUntil?: string;
+  expectedAttachmentCount: number;
 }
 
 export interface CreatedRequest {
@@ -22,11 +23,18 @@ export interface CreatedRequest {
 }
 
 export interface ClientRequestSummary {
-  id: string;
+   id: string;
   title: string;
+  description: string;
+  category_id: string;
+  zone_id: string;
   status: string;
   created_at: string;
   expires_at: string;
+  available_from: string | null;
+  available_until: string | null;
+  expected_attachment_count: number;
+  uploadedPositions: number[];
 }
 
 export interface UploadedRequestAttachment {
@@ -64,17 +72,18 @@ export class RequestsApiService {
   }
 
   uploadAttachment(
-    requestId: string,
-    file: File,
-    accessToken: string,
-  ): Observable<UploadedRequestAttachment> {
-    const formData = new FormData();
-    formData.append('file', file, file.name);
+  requestId: string,
+  position: number,
+  file: File,
+  accessToken: string,
+): Observable<UploadedRequestAttachment> {
+  const formData = new FormData();
+  formData.append('file', file, file.name);
 
-    return this.http.post<UploadedRequestAttachment>(
-      `${API_URL}/requests/${requestId}/attachments`,
-      formData,
-      { headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }) },
-    );
-  }
+  return this.http.post<UploadedRequestAttachment>(
+    `${API_URL}/requests/${requestId}/attachments?position=${position}`,
+    formData,
+    { headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }) },
+  );
+}
 }
