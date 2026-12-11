@@ -63,7 +63,7 @@
                   </a>
                 }
                 @if (s.status === 'completed' && s.final_amount !== null) {
-                  <a class="details-link" routerLink="/servicios/pagos">Confirmar pago</a>
+                  <a class="details-link" routerLink="/servicios/pagos" [queryParams]="{ servicio: s.id }">Confirmar pago</a>
                 }
                 @if (s.status === 'completed') {
                   <a class="details-link review-link" [routerLink]="['/servicios', s.id, 'calificar']">

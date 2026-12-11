@@ -28,7 +28,7 @@
             [class.selected]="s.id === selectedId()"
             (click)="select(s)"
           >
-            <span>Servicio {{ shortId(s.id) }}</span>
+            <span>{{ s.title }}</span>
             <span>{{ formatAmount(s.final_amount) }}</span>
           </button>
         }
