@@ -1,11 +1,12 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../database/supabase.service.js';
-import { CreateComplaintDto } from './complaints.dto.js';
+import { CreateComplaintDto, UpdateComplaintDto } from './complaints.dto.js';
 
 const COMPLAINT_FIELDS = 'id, service_id, opened_by, description, status, assigned_to, resolution, created_at, updated_at';
 
@@ -53,5 +54,28 @@ export class ComplaintsService {
       .order('created_at', { ascending: false });
     if (error) throw new InternalServerErrorException('No se pudieron consultar los reclamos.');
     return data ?? [];
+  }
+
+  async updateForAdmin(complaintId: string, adminId: string, dto: UpdateComplaintDto) {
+    const resolution = dto.resolution?.trim() || null;
+    if ((dto.status === 'resolved' || dto.status === 'closed') && !resolution) {
+      throw new BadRequestException('Registra la resolución antes de cerrar el reclamo.');
+    }
+
+    const { data, error } = await this.supabase.admin
+      .from('complaints')
+      .update({
+        status: dto.status,
+        resolution,
+        assigned_to: adminId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', complaintId)
+      .select(COMPLAINT_FIELDS)
+      .maybeSingle();
+
+    if (error) throw new InternalServerErrorException('No se pudo actualizar el reclamo.');
+    if (!data) throw new NotFoundException('No se encontró el reclamo.');
+    return data;
   }
 }
