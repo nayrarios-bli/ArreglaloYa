@@ -114,7 +114,6 @@ export class ComplaintCreatePage implements OnInit {
       in_review: 'En revisión',
       resolved: 'Resuelto',
       closed: 'Cerrado',
-      rejected: 'Rechazado',
     };
 
     return labels[status] ?? status;
