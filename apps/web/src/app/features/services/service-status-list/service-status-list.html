@@ -62,6 +62,9 @@
                     {{ s.scheduled_start ? 'Actualizar horario' : 'Coordinar horario' }}
                   </a>
                 }
+                @if (s.status === 'completed' && s.final_amount !== null) {
+                  <a class="details-link" routerLink="/servicios/pagos">Confirmar pago</a>
+                }
                 @if (s.status === 'completed') {
                   <a class="details-link review-link" [routerLink]="['/servicios', s.id, 'calificar']">
                     {{ isWorker ? 'Calificar al cliente' : 'Calificar al trabajador' }}
