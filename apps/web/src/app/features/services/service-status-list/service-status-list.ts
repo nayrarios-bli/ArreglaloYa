@@ -7,10 +7,24 @@ import { WhatsappLink } from '../whatsapp-link/whatsapp-link';
 
 type ServiceStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 
+// El historial incluye estados y otros eventos (horario, cotizaciones).
 interface StatusEvent {
-  status: ServiceStatus;
+  status: string;
   at: string;
 }
+
+const EVENT_LABELS: Record<string, string> = {
+  scheduled: 'Servicio contratado',
+  schedule_agreed: 'Horario acordado',
+  schedule_updated: 'Horario actualizado',
+  transport_quote_submitted: 'Costo de transporte informado',
+  final_quote_submitted: 'Precio definitivo propuesto',
+  final_quote_accepted: 'Precio definitivo aceptado',
+  final_quote_rejected: 'Precio definitivo rechazado',
+  in_progress: 'Servicio iniciado',
+  completed: 'Servicio finalizado',
+  cancelled: 'Servicio cancelado',
+};
 
 interface ServiceItem {
   id: string;
@@ -53,6 +67,10 @@ export class ServiceStatusList implements OnInit {
     completed: 'Finalizado',
     cancelled: 'Cancelado',
   };
+
+  eventLabel(type: string): string {
+    return EVENT_LABELS[type] ?? type;
+  }
 
   services = signal<ServiceItem[]>([]);
   openId = signal<string | null>(null);
