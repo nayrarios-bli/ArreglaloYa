@@ -43,7 +43,7 @@
                 <ol class="history">
                   @for (event of s.history; track $index) {
                     <li>
-                      <span class="history-status">{{ labels[event.status] || event.status }}</span>
+                      <span class="history-status">{{ eventLabel(event.status) }}</span>
                       <span class="history-date">{{ formatDate(event.at) }}</span>
                     </li>
                   }
@@ -54,7 +54,9 @@
                     <span>{{ formatDate(s.scheduled_start) }} – {{ formatDate(s.scheduled_end) }}</span>
                   </div>
                 }
-                <app-whatsapp-link [phone]="s.contact_phone" [message]="'Hola, te contacto por el servicio: ' + s.title" />
+                @if (s.status !== 'cancelled') {
+                  <app-whatsapp-link [phone]="s.contact_phone" [message]="'Hola, te contacto por el servicio: ' + s.title" />
+                }
                 @if (s.status === 'scheduled') {
                   <a class="details-link" [routerLink]="['/servicios', s.id, 'horario']">
                     {{ s.scheduled_start ? 'Actualizar horario' : 'Coordinar horario' }}
