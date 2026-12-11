@@ -17,8 +17,22 @@
 }
 .brand { border-color: var(--panel-border); }
 .brand span, .nav-label, .user-label, .breadcrumb { color: var(--panel-muted); }
-.brand .brand-icon { background: transparent; margin: 0; flex-shrink: 0; }
-.brand-icon img { display: block; width: 100%; height: 100%; }
+.brand .brand-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: transparent;
+  margin: 0;
+  flex: 0 0 42px;
+}
+.brand-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .navigation a, .back-link, .logout-button, .workers-review-link {
   color: var(--panel-accent);
   border-color: var(--panel-border);
