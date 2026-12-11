@@ -8,7 +8,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import {
   CatalogApiService,
@@ -37,6 +37,7 @@ export class RequestCreatePage implements OnInit {
   private readonly catalogApi = inject(CatalogApiService);
   private readonly requestsApi = inject(RequestsApiService);
   private readonly authService = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly categories = signal<CatalogCategory[]>([]);
   readonly zones = signal<CatalogZone[]>([]);
@@ -50,6 +51,8 @@ export class RequestCreatePage implements OnInit {
   readonly createdRequestId = signal<string | null>(null);
   readonly pendingPhotos = signal<File[]>([]);
   readonly published = signal(false);
+  readonly pendingPositions = signal<number[]>([]);
+  readonly isDraftRecovery = signal(false);
 
   readonly form = this.formBuilder.nonNullable.group(
     {
@@ -100,7 +103,11 @@ export class RequestCreatePage implements OnInit {
     });
 
     const accessToken = this.authService.getAccessToken();
-    if (accessToken) {
+    const requestId = this.route.snapshot.queryParamMap.get('requestId');
+
+    if (requestId && accessToken) {
+      void this.recoverDraft(requestId, accessToken);
+    } else if (accessToken) {
       this.requestsApi.getClientZone(accessToken).subscribe({
         next: ({ homeZoneId }) => {
           if (homeZoneId) this.form.controls.zoneId.setValue(homeZoneId);
@@ -131,6 +138,7 @@ export class RequestCreatePage implements OnInit {
 
     this.selectedPhotos.set(files);
     this.selectedPhotoNames.set(files.map((file) => file.name));
+    this.pendingPhotos.set(files);
     this.feedback.set(files.length ? `${files.length} foto(s) seleccionada(s).` : '');
     this.feedbackType.set('info');
   }
@@ -186,6 +194,8 @@ export class RequestCreatePage implements OnInit {
     this.pendingPhotos.set([]);
     this.createdRequestId.set(null);
     this.published.set(false);
+    this.pendingPositions.set([]);
+    this.isDraftRecovery.set(false);
     this.feedback.set('');
     this.feedbackType.set('info');
   }
@@ -195,20 +205,36 @@ export class RequestCreatePage implements OnInit {
       const values = this.form.getRawValue();
       const created = await firstValueFrom(
         this.requestsApi.createRequest(
-          {
-            categoryId: values.categoryId,
-            zoneId: values.zoneId,
-            title: values.title,
-            description: values.description,
-            availableFrom: values.availableFrom || undefined,
-            availableUntil: values.availableUntil || undefined,
-          },
-          accessToken,
+           {
+    categoryId: values.categoryId,
+    zoneId: values.zoneId,
+    title: values.title,
+    description: values.description,
+    expectedAttachmentCount: this.selectedPhotos().length,
+    availableFrom: values.availableFrom || undefined,
+    availableUntil: values.availableUntil || undefined,
+  },
+  accessToken,
         ),
       );
 
       this.createdRequestId.set(created.id);
+
+      if (created.status === 'open') {
+        this.pendingPhotos.set([]);
+        this.published.set(true);
+        this.feedbackType.set('info');
+        this.feedback.set(`Solicitud publicada correctamente. Código: ${created.id}`);
+        return;
+      }
+
       this.pendingPhotos.set([...this.selectedPhotos()]);
+      this.pendingPositions.set(
+        Array.from(
+          { length: this.selectedPhotos().length },
+          (_, index) => index + 1,
+        ),
+      );
       await this.uploadPendingPhotos(created.id, accessToken);
     } catch (error) {
       this.feedbackType.set('error');
@@ -224,16 +250,32 @@ export class RequestCreatePage implements OnInit {
   ): Promise<void> {
     this.isSubmitting.set(true);
     const photos = [...this.pendingPhotos()];
+    const positions = [...this.pendingPositions()];
+
+    if (photos.length !== positions.length) {
+      this.feedbackType.set('error');
+      this.feedback.set(
+        `Selecciona una foto para cada posición pendiente (${positions.length} en total).`,
+      );
+      this.isSubmitting.set(false);
+      return;
+    }
 
     try {
       for (let index = 0; index < photos.length; index += 1) {
         await firstValueFrom(
-          this.requestsApi.uploadAttachment(requestId, photos[index], accessToken),
+          this.requestsApi.uploadAttachment(
+            requestId,
+            positions[index],
+            photos[index],
+            accessToken,
+          ),
         );
         const remainingPhotos = photos.slice(index + 1);
         this.pendingPhotos.set(remainingPhotos);
         this.selectedPhotos.set(remainingPhotos);
         this.selectedPhotoNames.set(remainingPhotos.map((photo) => photo.name));
+        this.pendingPositions.set(this.pendingPositions().slice(1));
       }
 
       this.published.set(true);
@@ -250,6 +292,52 @@ export class RequestCreatePage implements OnInit {
       );
     } finally {
       this.isSubmitting.set(false);
+    }
+  }
+
+  private async recoverDraft(requestId: string, accessToken: string): Promise<void> {
+    try {
+      const requests = await firstValueFrom(this.requestsApi.getMyRequests(accessToken));
+      const request = requests.find(
+        (item) => item.id === requestId && item.status === 'draft',
+      );
+
+      if (!request) {
+        throw new Error('Borrador no encontrado');
+      }
+
+      const uploaded = new Set(request.uploadedPositions);
+      const pendingPositions = Array.from(
+        { length: request.expected_attachment_count },
+        (_, index) => index + 1,
+      ).filter((position) => !uploaded.has(position));
+
+      this.form.patchValue({
+        categoryId: request.category_id,
+        zoneId: request.zone_id,
+        title: request.title,
+        description: request.description,
+        availableFrom: toLaPazDateTimeLocal(request.available_from),
+        availableUntil: toLaPazDateTimeLocal(request.available_until),
+      });
+
+      this.createdRequestId.set(request.id);
+      this.pendingPositions.set(pendingPositions);
+      this.pendingPhotos.set([]);
+      this.selectedPhotos.set([]);
+      this.selectedPhotoNames.set([]);
+      this.isDraftRecovery.set(true);
+      this.feedbackType.set('info');
+      this.feedback.set(
+        pendingPositions.length
+          ? `Selecciona nuevamente ${pendingPositions.length} foto(s) pendiente(s).`
+          : 'Este borrador ya tiene todas sus fotos.',
+      );
+    } catch (error) {
+      this.feedbackType.set('error');
+      this.feedback.set(
+        this.apiErrorMessage(error, 'No se pudo recuperar el borrador.'),
+      );
     }
   }
 
@@ -271,4 +359,26 @@ function availabilityRangeValidator(control: AbstractControl): ValidationErrors 
 
   if (!from || !until) return null;
   return Date.parse(until) > Date.parse(from) ? null : { invalidAvailabilityRange: true };
+}
+
+function toLaPazDateTimeLocal(value: string | null): string {
+  if (!value) return '';
+
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  const parts = Object.fromEntries(
+    formatter
+      .formatToParts(new Date(value))
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value]),
+  );
+
+  return `${parts['year']}-${parts['month']}-${parts['day']}T${parts['hour']}:${parts['minute']}`;
 }

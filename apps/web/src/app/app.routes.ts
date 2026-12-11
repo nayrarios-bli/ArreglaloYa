@@ -239,5 +239,15 @@ path: 'perfil/:id',
       ),
     title: 'Reclamos registrados | ArreglaloYa',
   },
+  {
+  path: 'admin/catalogo',
+  canActivate: [authGuard, roleGuard],
+  data: { roles: ['admin', 'superadmin'] },
+  loadComponent: () =>
+    import('./features/admin/pages/catalog/catalog').then(
+      (module) => module.AdminCatalog,
+    ),
+  title: 'Categorías y zonas | ArreglaloYa',
+},
   { path: '**', redirectTo: '' },
 ];

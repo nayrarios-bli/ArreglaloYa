@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -22,6 +25,12 @@ interface AuthenticatedRequest extends Request {
   user: {
     id: string;
   };
+}
+
+interface UploadedImage {
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
 }
 
 @Controller('requests')
@@ -74,15 +83,18 @@ export class RequestsController {
   uploadAttachment(
     @Req() request: AuthenticatedRequest,
     @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Query('position', ParseIntPipe) position: number,
     @UploadedFile() file: UploadedImage | undefined,
   ) {
-    return this.requests.addAttachment(request.user.id, requestId, file);
+    if (!Number.isInteger(position) || position < 1) {
+      throw new BadRequestException('La posición de la foto no es válida.');
+    }
+
+    return this.requests.addAttachment(
+      request.user.id,
+      requestId,
+      position,
+      file,
+    );
   }
-
-}
-
-interface UploadedImage {
-  buffer: Buffer;
-  mimetype: string;
-  size: number;
 }
