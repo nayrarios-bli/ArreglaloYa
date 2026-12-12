@@ -103,10 +103,23 @@ El superadministrador puede modificar los siguientes datos:
 - El correo electrónico debe tener un formato válido y un máximo de 254 caracteres.
 - La contraseña debe tener entre 12 y 72 caracteres.
 - El teléfono debe contener entre 7 y 15 dígitos.
+- La solicitud debe contener al menos un campo para actualizar.
 
 La contraseña es opcional durante la edición. Si el campo permanece vacío, se conserva la contraseña actual. Si se proporciona una nueva, debe cumplir con las validaciones establecidas.
 
 La actualización sincroniza los datos correspondientes entre Supabase Auth y la tabla `profiles`.
+
+### Validación de solicitudes vacías
+
+En el método `updateAdmin()` del archivo `apps/api/src/modules/superadmin/superadmin.service.ts` se incorporó una validación para comprobar que la solicitud contenga al menos un campo con un valor definido.
+
+Cuando se recibe una solicitud PATCH con el cuerpo vacío (`{}`) o sin valores definidos, el backend responde con `400 Bad Request` y el mensaje:
+
+`Debe proporcionar al menos un campo para actualizar.`
+
+De esta manera, se evita responder exitosamente cuando no se proporciona información para realizar una modificación.
+
+Cuando la solicitud contiene datos válidos, el proceso de actualización continúa normalmente.
 
 ## Activación y desactivación de cuentas
 
@@ -134,6 +147,7 @@ La funcionalidad incorpora controles tanto en el backend como en el frontend.
 - La función `provision_admin` verifica los metadatos de autorización antes de convertir un perfil en administrador.
 - Las funciones de aprovisionamiento y bootstrap tienen su ejecución restringida a `service_role`.
 - Se impide que el superadministrador desactive su propia cuenta.
+- El método `updateAdmin()` rechaza las solicitudes de actualización que no contienen campos para modificar.
 
 ### Frontend
 
@@ -204,20 +218,29 @@ Se realizaron pruebas funcionales de los endpoints mediante Postman y comprobaci
 | 10 | Actualizar nombre y teléfono | Correcto (200). |
 | 11 | Actualizar con nombre, correo, contraseña y teléfono inválidos | Correctamente rechazado (400). |
 | 12 | Actualizar nombre y teléfono sin modificar la contraseña | Correcto (200). |
+| 13 | Enviar una solicitud PATCH con el cuerpo vacío (`{}`) | Correctamente rechazado (400). |
+| 14 | Actualizar nombre y teléfono después de incorporar la validación | Correcto (200). |
 
 ### Pruebas de activación y desactivación
 
 | N.º | Prueba | Resultado |
 |---|---|---|
-| 13 | Desactivar una cuenta de administrador | Correcto (200). |
-| 14 | Consultar la cuenta después de desactivarla | Correcto; `isActive: false`. |
-| 15 | Intentar desactivar la propia cuenta del superadministrador | Correctamente rechazado (403). |
-| 16 | Reactivar una cuenta de administrador | Correcto (200). |
-| 17 | Consultar la cuenta después de reactivarla | Correcto; `isActive: true`. |
+| 15 | Desactivar una cuenta de administrador | Correcto (200). |
+| 16 | Consultar la cuenta después de desactivarla | Correcto; `isActive: false`. |
+| 17 | Intentar desactivar la propia cuenta del superadministrador | Correctamente rechazado (403). |
+| 18 | Reactivar una cuenta de administrador | Correcto (200). |
+| 19 | Consultar la cuenta después de reactivarla | Correcto; `isActive: true`. |
 
-También se comprobó el comportamiento de actualización con un cuerpo vacío: el endpoint devuelve `200 OK`, pero no realiza modificaciones cuando no recibe campos para actualizar. Este comportamiento queda identificado como una posible mejora de validación.
+También se verificó el funcionamiento del inicio de sesión y el control del estado de las cuentas desactivadas mediante la integración con el módulo de autenticación.
 
-Se verificó además el funcionamiento del inicio de sesión y el control del estado de las cuentas desactivadas mediante la integración con el módulo de autenticación.
+### Verificación técnica
+
+Se realizaron comprobaciones de compilación y pruebas automatizadas del proyecto:
+
+- Compilación del backend.
+- Compilación del frontend.
+- Ejecución de las pruebas automatizadas del backend.
+- Ejecución de las pruebas automatizadas del frontend.
 
 ## Archivos principales
 
@@ -253,4 +276,4 @@ Se verificó además el funcionamiento del inicio de sesión y el control del es
 
 La HU-15 permite al superadministrador administrar las cuentas de los administradores desde una interfaz centralizada, manteniendo la separación de permisos entre administradores y superadministradores.
 
-Las operaciones principales de creación, consulta, modificación, activación y desactivación fueron verificadas mediante pruebas funcionales, incluyendo las validaciones de datos y las restricciones de acceso correspondientes.
+Las operaciones principales de creación, consulta, modificación, activación y desactivación fueron verificadas mediante pruebas funcionales, incluyendo las validaciones de datos y las restricciones de acceso correspondientes. También se comprobó que las solicitudes de actualización vacías sean rechazadas correctamente, mientras que las actualizaciones válidas continúen funcionando.
