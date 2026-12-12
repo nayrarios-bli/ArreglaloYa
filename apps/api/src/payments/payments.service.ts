@@ -46,12 +46,20 @@ export class PaymentsService {
     if (!services?.length) return { services: [] };
 
     const serviceIds = services.map((service) => service.id);
-    const { data: confirmations, error: confirmationsError } = await this.supabase.admin
-      .from('payment_confirmations')
-      .select('service_id, confirmed_by, declared_amount, method, confirmed_at')
-      .in('service_id', serviceIds);
+    const requestIds = services.map((service) => service.request_id);
+    const [confirmationsResult, requestsResult] = await Promise.all([
+      this.supabase.admin
+        .from('payment_confirmations')
+        .select('service_id, confirmed_by, declared_amount, method, confirmed_at')
+        .in('service_id', serviceIds),
+      // Título de la solicitud, para que el usuario reconozca cada servicio.
+      this.supabase.admin.from('repair_requests').select('id, title').in('id', requestIds),
+    ]);
+    const { data: confirmations, error: confirmationsError } = confirmationsResult;
 
     if (confirmationsError) this.fail('No se pudieron consultar las confirmaciones de pago.');
+    if (requestsResult.error) this.fail('No se pudieron consultar los títulos de los servicios.');
+    const titles = new Map((requestsResult.data ?? []).map((request) => [request.id, request.title]));
 
     return {
       services: services.map((service) => {
@@ -59,6 +67,7 @@ export class PaymentsService {
         const entries = serviceConfirmations.filter((entry) => entry.service_id === service.id);
         return {
           ...service,
+          title: titles.get(service.request_id) ?? 'Servicio',
           myConfirmation: entries.find((entry) => entry.confirmed_by === userId) ?? null,
           otherConfirmation: entries.find((entry) => entry.confirmed_by !== userId) ?? null,
           paymentState: getPaymentState(entries, userId),

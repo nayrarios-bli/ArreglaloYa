@@ -86,20 +86,33 @@ export class ScheduleService {
       throw new ConflictException('El trabajador ya tiene otro servicio en ese horario. Elige otro.');
     }
 
-    const { data: updated, error: updateError } = await this.supabase.admin
-      .from('services')
-      .update({ scheduled_start: input.startsAt, scheduled_end: input.endsAt })
-      .eq('id', serviceId)
-      .eq('worker_id', service.worker_id)
-      .eq('status', 'scheduled')
-      .select('id, request_id, status, scheduled_start, scheduled_end')
-      .maybeSingle();
+    // Guarda el horario y registra el evento en el historial en una sola
+    // transacción de la base de datos (función agree_service_schedule).
+    const { data: updated, error: updateError } = await this.supabase.admin.rpc(
+      'agree_service_schedule',
+      {
+        p_service_id: serviceId,
+        p_actor_id: userId,
+        p_starts_at: input.startsAt,
+        p_ends_at: input.endsAt,
+      },
+    );
     if (updateError?.code === '23P01') {
       throw new ConflictException('El trabajador ya tiene otro servicio en ese horario. Elige otro.');
     }
+    if (updateError?.code === 'P0002') throw new NotFoundException('No se encontró el servicio.');
+    if (updateError?.code === '22023') {
+      throw new ConflictException('Solo se puede coordinar el horario de un servicio programado.');
+    }
     if (updateError) this.fail('No se pudo guardar el horario.');
-    if (!updated) throw new ConflictException('El servicio cambió. Actualiza e inténtalo nuevamente.');
-    return updated;
+    if (!updated?.id) throw new ConflictException('El servicio cambió. Actualiza e inténtalo nuevamente.');
+    return {
+      id: updated.id,
+      request_id: updated.request_id,
+      status: updated.status,
+      scheduled_start: updated.scheduled_start,
+      scheduled_end: updated.scheduled_end,
+    };
   }
 
   private getParticipantRole(role: AppRole): ParticipantRole {
@@ -127,7 +140,7 @@ export class ScheduleService {
   }
 }
 
-function parseSchedule(value: unknown): ScheduleInput {
+export function parseSchedule(value: unknown): ScheduleInput {
   if (!value || typeof value !== 'object') {
     throw new BadRequestException('Indica la fecha y hora acordadas.');
   }
