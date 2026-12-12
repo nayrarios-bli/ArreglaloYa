@@ -3,14 +3,21 @@ import {
   IsEmail,
   IsIn,
   IsNotEmpty,
-  IsOptional,
   IsString,
+  Length,
+  Matches,
+  MaxLength,
   MinLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class RegisterDto {
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
+  @Length(3, 100)
   fullName: string;
 
   @IsEmail()
@@ -18,11 +25,15 @@ export class RegisterDto {
 
   @IsString()
   @MinLength(8)
+  @MaxLength(72)
   password: string;
 
-  @IsOptional()
   @IsString()
-  phone?: string;
+  @IsNotEmpty()
+  @Matches(/^\d{7,15}$/, {
+    message: 'El celular debe contener entre 7 y 15 dígitos.',
+  })
+  phone: string;
 
   @IsIn(['client', 'worker'])
   role: 'client' | 'worker';
