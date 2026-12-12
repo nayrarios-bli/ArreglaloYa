@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
 import {
   PaymentApiService,
@@ -20,6 +20,7 @@ type Tone = 'neutral' | 'info' | 'success' | 'warning';
 export class PaymentConfirmation implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly api = inject(PaymentApiService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly methods: { value: PaymentMethod; label: string }[] = [
     { value: 'cash', label: 'Efectivo' },
@@ -76,7 +77,12 @@ export class PaymentConfirmation implements OnInit {
       next: (res) => {
         this.services.set(res.services);
         this.loading.set(false);
-        if (res.services.length === 1) {
+        // Si se llegó desde Mis servicios, se abre directamente ese servicio.
+        const requested = this.route.snapshot.queryParamMap.get('servicio');
+        const preselected = res.services.find((service) => service.id === requested);
+        if (preselected) {
+          this.select(preselected);
+        } else if (res.services.length === 1) {
           this.select(res.services[0]);
         }
       },

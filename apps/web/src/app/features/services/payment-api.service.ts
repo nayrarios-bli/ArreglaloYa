@@ -17,6 +17,7 @@ export interface PaymentRecord {
 export interface ServicePayment {
   id: string;
   request_id: string;
+  title: string;
   status: string;
   final_amount: number | string;
   myConfirmation: PaymentRecord | null;

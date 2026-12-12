@@ -177,6 +177,32 @@ export class OffersRepository {
     return data as CreatedOffer;
   }
 
+  async cancelRequest(
+    requestId: string,
+    clientId: string,
+  ): Promise<void> {
+    const { error } = await this.supabaseService.admin.rpc('cancel_request', {
+      p_request_id: requestId,
+      p_client_id: clientId,
+    });
+
+    if (error) {
+      const message = error.message ?? '';
+
+      if (message.includes('REQUEST_NOT_FOUND')) {
+        throw new NotFoundException('La solicitud no existe.');
+      }
+
+      if (message.includes('REQUEST_NOT_CANCELLABLE')) {
+        throw new ConflictException(
+          'La solicitud no se puede cancelar en su estado actual.',
+        );
+      }
+
+      throw new InternalServerErrorException('No se pudo cancelar la solicitud.');
+    }
+  }
+
   async getRequestForClient(
   requestId: string,
 ): Promise<ClientRequestContext | null> {

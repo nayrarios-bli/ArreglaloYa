@@ -43,7 +43,7 @@
                 <ol class="history">
                   @for (event of s.history; track $index) {
                     <li>
-                      <span class="history-status">{{ labels[event.status] || event.status }}</span>
+                      <span class="history-status">{{ eventLabel(event.status) }}</span>
                       <span class="history-date">{{ formatDate(event.at) }}</span>
                     </li>
                   }
@@ -54,39 +54,35 @@
                     <span>{{ formatDate(s.scheduled_start) }} – {{ formatDate(s.scheduled_end) }}</span>
                   </div>
                 }
-                <app-whatsapp-link [phone]="s.contact_phone" [message]="'Hola, te contacto por el servicio: ' + s.title" />
+                @if (s.status !== 'cancelled') {
+                  <app-whatsapp-link [phone]="s.contact_phone" [message]="'Hola, te contacto por el servicio: ' + s.title" />
+                }
                 @if (s.status === 'scheduled') {
                   <a class="details-link" [routerLink]="['/servicios', s.id, 'horario']">
                     {{ s.scheduled_start ? 'Actualizar horario' : 'Coordinar horario' }}
                   </a>
+                }
+                @if (s.status === 'completed' && s.final_amount !== null) {
+                  <a class="details-link" routerLink="/servicios/pagos" [queryParams]="{ servicio: s.id }">Confirmar pago</a>
                 }
                 @if (s.status === 'completed') {
                   <a class="details-link review-link" [routerLink]="['/servicios', s.id, 'calificar']">
                     {{ isWorker ? 'Calificar al cliente' : 'Calificar al trabajador' }}
                   </a>
                 }
-                @if (s.offer?.requires_visit && s.status !== 'completed' && s.status !== 'cancelled') {
-                  <section class="service-action-panel">
-                    <h2>Cotización de la visita</h2>
-                    @for (quote of quotes(); track quote.id) {
-                      <p>{{ quote.quote_type === 'transport' ? 'Transporte' : 'Precio definitivo' }} · Bs {{ quote.amount }}</p>
-                      @if (quote.notes) { <p>{{ quote.notes }}</p> }
-                      @if (quote.decision) {
-                        <p>{{ quote.decision === 'accepted' ? 'Aceptada' : 'Rechazada' }}</p>
-                      } @else if (!isWorker && quote.quote_type === 'final') {
-                        <button type="button" [disabled]="busy()" (click)="decideQuote(s.id, quote.id, 'accepted')">Aceptar precio</button>
-                        <button type="button" [disabled]="busy()" (click)="decideQuote(s.id, quote.id, 'rejected')">Rechazar precio</button>
-                      }
-                    }
-                    @if (isWorker && !hasFinalQuote()) {
-                      <label for="quote-amount">Monto en bolivianos · {{ hasTransportQuote() ? 'Precio definitivo' : 'Transporte' }}</label>
-                      <input #amount id="quote-amount" type="number" min="0" step="0.01">
-                      <button type="button" [disabled]="busy()" (click)="submitQuote(s.id, hasTransportQuote() ? 'final' : 'transport', amount.value)">Enviar cotización</button>
-                    } @else if (!isWorker && !hasFinalQuote() && !busy()) {
-                      <p>El trabajador todavía no envió el precio definitivo.</p>
-                    }
-                  </section>
-                }
+                <app-service-quotes
+                  [serviceId]="s.id"
+                  [isWorker]="isWorker"
+                  [active]="s.status === 'scheduled' || s.status === 'in_progress'"
+                  [requiresVisit]="s.offer?.requires_visit ?? false"
+                  (quoteDecided)="refreshApprovedPrice()"
+                />
+                <app-service-price-changes
+                  [serviceId]="s.id"
+                  [isWorker]="isWorker"
+                  [active]="s.status === 'scheduled' || s.status === 'in_progress'"
+                  (priceApproved)="refreshApprovedPrice()"
+                />
                 @if (!isWorker && s.status === 'in_progress') {
                   <section class="service-action-panel">
                     <h2>Código de cierre</h2>
@@ -103,6 +99,18 @@
                         }
                       }
                     }
+                  </section>
+                }
+                @if (!isWorker && (s.status === 'scheduled' || s.status === 'in_progress')) {
+                  <section class="service-action-panel">
+                    <h2>Cancelar servicio</h2>
+                    <button
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="cancelService(s.id)"
+                    >
+                      Cancelar servicio
+                    </button>
                   </section>
                 }
                 @if (actionError()) {

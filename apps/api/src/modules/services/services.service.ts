@@ -2,6 +2,14 @@ import { BadRequestException, ConflictException, Injectable, InternalServerError
 import { SupabaseService } from '../../database/supabase.service.js';
 import { createHmac, randomInt } from 'node:crypto';
 
+const CONTACT_STATUSES = ['scheduled', 'in_progress', 'completed'];
+
+// Regla HU-23: solo se comparte el contacto de servicios vigentes o finalizados
+// (para coordinar el trabajo y el pago); nunca de servicios cancelados.
+export function canShareContact(status: string): boolean {
+  return CONTACT_STATUSES.includes(status);
+}
+
 @Injectable()
 export class ServicesService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -37,7 +45,19 @@ export class ServicesService {
       eventMap.set(event.service_id, list);
     }
     const contacts = new Map((counterpartProfiles.data ?? []).map((p) => [p.id, p.phone]));
-    return (rows ?? []).map((row) => ({ ...row, title: requestMap.get(row.request_id)?.title ?? 'Servicio', category: categoryMap.get(requestMap.get(row.request_id)?.category_id ?? '') ?? 'Servicio', contact_phone: contacts.get(profile.role === 'client' ? row.worker_id : row.client_id) ?? null, history: eventMap.get(row.id)?.length ? eventMap.get(row.id) : [{ status: 'scheduled', at: row.created_at }] }));
+    return (rows ?? []).map((row) => ({
+      ...row,
+      title: requestMap.get(row.request_id)?.title ?? 'Servicio',
+      category: categoryMap.get(requestMap.get(row.request_id)?.category_id ?? '') ?? 'Servicio',
+      // HU-23 / HU-NF01: el teléfono de la otra parte solo se comparte
+      // mientras el servicio sigue vigente; en un servicio cancelado se oculta.
+      contact_phone: canShareContact(row.status)
+        ? contacts.get(profile.role === 'client' ? row.worker_id : row.client_id) ?? null
+        : null,
+      // HU-21: el historial siempre empieza con la creación del servicio,
+      // seguida de todos sus eventos (horario, cotizaciones, inicio, cierre).
+      history: [{ status: 'scheduled', at: row.created_at }, ...(eventMap.get(row.id) ?? [])],
+    }));
   }
 
   async getWorkerService(serviceId: string, workerId: string) {
@@ -79,10 +99,38 @@ export class ServicesService {
       p_actor_id: workerId,
       p_new_status: value,
     });
+    if (error?.code === 'P0001' && error.message?.includes('schedule_required')) {
+      throw new ConflictException('Antes de iniciar el servicio, el cliente y el trabajador deben acordar el horario.');
+    }
     if (error?.code === 'P0002') throw new NotFoundException('No se encontró el servicio.');
     if (error?.code === '42501') throw new NotFoundException('No se encontró el servicio.');
     if (error?.code === '22023') throw new ConflictException('El servicio ya no permite ese cambio de estado.');
     if (error) throw new InternalServerErrorException('No se pudo actualizar el estado del servicio.');
+    return data;
+  }
+
+  async cancelService(serviceId: string, clientId: string) {
+    const { data, error } = await this.supabase.admin.rpc('cancel_service', {
+      p_service_id: serviceId,
+      p_client_id: clientId,
+    });
+
+    if (error) {
+      const message = error.message ?? '';
+
+      if (message.includes('SERVICE_NOT_FOUND')) {
+        throw new NotFoundException('El servicio no existe.');
+      }
+
+      if (message.includes('SERVICE_NOT_CANCELLABLE')) {
+        throw new ConflictException(
+          'El servicio no se puede cancelar en su estado actual.',
+        );
+      }
+
+      throw new InternalServerErrorException('No se pudo cancelar el servicio.');
+    }
+
     return data;
   }
 
