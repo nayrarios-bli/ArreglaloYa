@@ -1,10 +1,10 @@
-# HU-12 – Revisión de trabajadores
+# HU-12: Revisión de trabajadores
 
 ## 1. Descripción
 
 La HU-12 implementa el proceso de revisión administrativa de los perfiles de trabajadores antes de que puedan publicarse en la plataforma ArreglaloYa.
 
-El administrador puede consultar los perfiles enviados a revisión, visualizar su información y registrar una decisión de aprobación o rechazo. La revisión permite comprobar que la información del perfil esté disponible y completa; no constituye una certificación profesional del trabajador.
+El administrador puede consultar los perfiles enviados a revisión, visualizar su información y documentación, y registrar una decisión de aprobación o rechazo. La revisión permite comprobar que la información del perfil esté disponible y completa; no constituye una certificación profesional del trabajador.
 
 Esta funcionalidad se relaciona con la HU-18, ya que el trabajador completa su perfil y lo envía para que la administración pueda revisarlo.
 
@@ -38,6 +38,19 @@ Se utiliza para diferenciar los perfiles que ya fueron enviados de aquellos que 
 
 La columna admite valores nulos, por lo que los perfiles existentes no requieren tener una fecha de envío al momento de incorporar la migración.
 
+### 2.3. Documentación de trabajadores
+
+La revisión administrativa se integra con la tabla `public.worker_documents`, que almacena los documentos adjuntados por los trabajadores.
+
+Esta tabla permite consultar:
+
+- Identificador del trabajador (`worker_id`).
+- Tipo de documento (`document_type`).
+- Ruta del archivo en Supabase Storage (`storage_path`).
+- Fecha de carga (`uploaded_at`).
+
+Los archivos se almacenan en el bucket privado `worker-documents`.
+
 ## 3. Implementación del backend
 
 La funcionalidad se desarrolló utilizando NestJS y se incorporó al módulo de administración.
@@ -65,10 +78,13 @@ Para presentar la información necesaria al administrador, se complementan los d
 - `worker_categories`: especialidades asociadas al trabajador.
 - `categories`: nombres de las especialidades.
 - `worker_zones`: zonas de atención asociadas.
-- `zones`: nombres y ciudades de las zonas.
+- `service_zones`: nombres y ciudades de las zonas.
 - `worker_availability`: días y horarios disponibles.
+- `worker_documents`: documentos asociados al trabajador.
 
-De esta manera, la administración puede revisar la información del trabajador desde una sola consulta.
+Los documentos se consultan mediante sus rutas de almacenamiento y se generan enlaces firmados temporales de Supabase Storage, con una vigencia de 600 segundos, para permitir su visualización sin hacer público el bucket.
+
+La respuesta incluye los datos personales disponibles, descripción, especialidades, zonas de atención, disponibilidad, fecha de envío y documentación adjunta.
 
 ### 3.3. Revisión del perfil
 
@@ -80,6 +96,8 @@ Las decisiones permitidas son:
 - `rejected`: el perfil es rechazado.
 
 Antes de actualizar el registro, el servicio verifica que el perfil exista y que todavía se encuentre pendiente de revisión.
+
+Cuando la decisión es aprobar, el sistema comprueba que el trabajador tenga registrado un documento de identidad en `worker_documents`. Si no existe este documento, la aprobación es rechazada.
 
 Al guardar la decisión, se actualizan los siguientes campos de `worker_profiles`:
 
@@ -93,6 +111,8 @@ Al guardar la decisión, se actualizan los siguientes campos de `worker_profiles
 Las observaciones son opcionales. Si no se proporcionan, se almacena un valor nulo.
 
 También se incorporaron validaciones para evitar que un perfil que ya fue revisado vuelva a recibir una decisión sobre el mismo estado pendiente.
+
+Si la solicitud ya fue procesada, el backend devuelve un conflicto `409 Conflict`.
 
 ### 3.4. Validación de la solicitud
 
@@ -126,9 +146,21 @@ GET /admin/workers/pending
 
 Permite obtener los perfiles enviados que todavía esperan una decisión administrativa.
 
-La respuesta incluye los datos personales disponibles, descripción, especialidades, zonas de atención, disponibilidad y fecha de envío.
+La respuesta incluye los datos personales disponibles, descripción, especialidades, zonas de atención, disponibilidad, fecha de envío y documentos asociados.
 
-### 5.2. Registrar una decisión de revisión
+### 5.2. Consultar cantidad de trabajadores pendientes
+
+**Método:** GET
+
+**Ruta:**
+
+```http
+GET /admin/workers/pending/count
+```
+
+Permite obtener la cantidad de perfiles que se encuentran pendientes de revisión y que ya fueron enviados por los trabajadores.
+
+### 5.3. Registrar una decisión de revisión
 
 **Método:** PATCH
 
@@ -178,6 +210,8 @@ La pantalla permite:
 - Consultar sus zonas de atención.
 - Revisar su disponibilidad horaria.
 - Visualizar la fecha de envío.
+- Consultar los documentos adjuntos.
+- Acceder a los archivos mediante enlaces firmados.
 - Actualizar la lista de solicitudes.
 
 ### 6.3. Formulario de revisión
@@ -200,27 +234,53 @@ El proceso de revisión contempla los siguientes estados:
 
 Cuando un trabajador corrige su perfil rechazado y lo vuelve a enviar, el sistema restablece el estado a `pending`, registra una nueva fecha en `submitted_at` y limpia los datos de la revisión anterior.
 
+Cuando el perfil es aprobado, el trabajador permanece con el estado `approved` y puede acceder a la información correspondiente a su cuenta según los permisos establecidos.
+
 ## 8. Pruebas realizadas
 
 Se realizaron pruebas del funcionamiento del backend mediante Postman y se verificaron los cambios correspondientes en Supabase.
 
-Las pruebas contemplaron:
+### 8.1. Consulta y permisos
 
-1. Consulta de los trabajadores pendientes mediante el endpoint GET.
-2. Verificación de la información recuperada desde las tablas relacionadas.
-3. Rechazo de un perfil con observaciones.
-4. Comprobación del estado `rejected` y de los datos de revisión almacenados.
-5. Reenvío del perfil por parte del trabajador.
-6. Comprobación de que el perfil vuelve al estado `pending`.
-7. Verificación de la actualización de `submitted_at` y limpieza de los datos de revisión anteriores.
-8. Nueva consulta de pendientes para comprobar que el perfil reenviado vuelve a estar disponible para revisión.
+1. Se intentó consultar los trabajadores pendientes utilizando un token de un usuario sin permisos administrativos. El sistema respondió `403 Forbidden`.
+2. Se realizó la misma consulta utilizando un token de administrador. El sistema respondió `200 OK`.
+3. Se comprobó que la respuesta incluye los datos del trabajador, especialidades, zonas, disponibilidad y documentos asociados.
+4. Se verificó la generación de enlaces firmados para visualizar los documentos almacenados en el bucket privado.
 
-También se verificó que el backend compile sin errores y que las rutas administrativas estén registradas.
+### 8.2. Rechazo de trabajadores
 
-**Estado de la verificación del frontend:** la pantalla y sus componentes fueron implementados. La comprobación visual completa de la actualización de la lista queda pendiente de una revisión posterior.
+1. Se seleccionó un trabajador con estado `pending`.
+2. Se envió una solicitud PATCH con la decisión `rejected` y observaciones.
+3. El backend respondió `200 OK` con el mensaje de rechazo correcto.
+4. Se consultó `worker_profiles` en Supabase y se comprobó el cambio de estado a `rejected`, junto con los campos `reviewed_by`, `reviewed_at` y `review_notes`.
+
+### 8.3. Aprobación de trabajadores
+
+1. Se seleccionó un trabajador con estado `pending` que contaba con su documento de identidad.
+2. Se envió una solicitud PATCH con la decisión `approved`.
+3. El backend respondió `200 OK` con el mensaje de aprobación correcto.
+4. Se consultó Supabase y se comprobó el cambio de estado a `approved`, junto con el registro del administrador, fecha y observaciones.
+5. Se comprobó que el trabajador aprobado deja de aparecer en la lista de solicitudes pendientes.
+
+### 8.4. Validación de solicitudes ya revisadas
+
+1. Se intentó aprobar nuevamente un trabajador que anteriormente había sido rechazado.
+2. El backend respondió `409 Conflict`, indicando que el trabajador ya no tenía una solicitud pendiente de revisión.
+3. Se comprobó que el sistema conserva el estado y los datos de la revisión anterior.
+
+### 8.5. Verificación en Supabase
+
+Se realizaron consultas SQL sobre `public.worker_profiles` para comprobar los siguientes campos:
+
+- `review_status`.
+- `reviewed_by`.
+- `reviewed_at`.
+- `review_notes`.
+
+También se verificó la información de los documentos registrados en `public.worker_documents` y la asociación de estos con sus respectivos trabajadores.
 
 ## 9. Consideraciones finales
 
-La implementación de HU-12 incorpora el proceso de revisión administrativa de trabajadores, la protección de las operaciones mediante roles, el registro de las decisiones y las observaciones, y el seguimiento de los envíos mediante `submitted_at`.
+La implementación de HU-12 incorpora el proceso de revisión administrativa de trabajadores, la protección de las operaciones mediante roles, la consulta de documentos privados, el registro de las decisiones y observaciones, y el seguimiento de los envíos mediante `submitted_at`.
 
 La funcionalidad se integra con el proceso de registro y envío de perfiles de HU-18, permitiendo que los trabajadores cuyos perfiles fueron rechazados puedan corregirlos y enviarlos nuevamente para una revisión administrativa.
