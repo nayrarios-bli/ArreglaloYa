@@ -249,11 +249,12 @@ export class SuperadminService {
   // ACTUALIZAR LOS DATOS DE UN ADMINISTRADOR
   // =====================================================
 
-
-  // ACTUALIZAR LOS DATOS DE UN ADMINISTRADOR
   async updateAdmin(id: string, dto: UpdateAdminDto) {
+    
+    if (Object.values(dto).every(value => value === undefined)) {
+      throw new BadRequestException( 'Debe proporcionar al menos un campo para actualizar.', );
+}
     await this.findAdmin(id);
-
     const authUpdates: {
       email?: string;
       email_confirm?: boolean;
