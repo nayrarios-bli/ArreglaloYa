@@ -46,16 +46,17 @@ export class ClientOffersController {
       request.user.id,
     );
   }
+
   @Get(':offerId/worker-profile')
-getWorkerProfile(
-  @Param('requestId', ParseUUIDPipe) requestId: string,
-  @Param('offerId', ParseUUIDPipe) offerId: string,
-  @Req() request: AuthenticatedRequest,
-) {
-  return this.offersService.getPublicWorkerProfileForOffer(
-    requestId,
-    offerId,
-    request.user.id,
-  );
-}
+  getWorkerProfile(
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Param('offerId', ParseUUIDPipe) offerId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.offersService.getPublicWorkerProfileForOffer(
+      requestId,
+      offerId,
+      request.user.id,
+    );
+  }
 }
