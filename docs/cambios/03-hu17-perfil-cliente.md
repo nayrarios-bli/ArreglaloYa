@@ -6,11 +6,13 @@ Permitir que los clientes consulten y actualicen su información personal y su z
 
 ## Estado
 
-Implementada la funcionalidad de consulta y actualización del perfil del cliente.
+Funcionalidad implementada. Se verificaron la consulta y actualización del perfil, las validaciones de datos, el control de acceso y la utilización de la zona del cliente al publicar nuevas solicitudes.
+
+La restricción de acceso a la dirección privada se verificó para un trabajador no asignado. Queda pendiente comprobar el acceso permitido cuando exista un trabajador asignado a un servicio activo.
 
 ## Endpoints
 
-Los endpoints se encuentran protegidos mediante autenticación y control de roles. Únicamente los usuarios con el rol `client` pueden acceder a ellos.
+Los endpoints se encuentran protegidos mediante autenticación y control de roles. Únicamente los usuarios con el rol `client` pueden acceder a las operaciones de gestión del perfil.
 
 | Método | Endpoint | Descripción |
 |---|---|---|
@@ -60,6 +62,8 @@ La funcionalidad utiliza las tablas existentes de Supabase:
 
 No fue necesario crear una migración adicional para esta funcionalidad.
 
+La verificación en la base de datos confirmó que los datos personales se almacenan en `profiles` y que la zona del cliente se relaciona mediante `client_profiles.home_zone_id`.
+
 ## Funcionamiento del frontend
 
 La interfaz se encuentra en la ruta `/cliente/perfil` y está protegida mediante `authGuard` y `roleGuard`, con acceso exclusivo para usuarios con rol `client`.
@@ -75,6 +79,8 @@ El funcionamiento sigue estos pasos:
 7. Al guardar, se envían los datos al backend mediante una solicitud `PATCH`.
 8. Si la actualización es correcta, se muestran los datos actualizados y un mensaje de confirmación.
 
+Al crear una nueva solicitud, la zona registrada en el perfil aparece seleccionada automáticamente. La zona de una solicitud ya publicada se conserva aunque posteriormente el cliente cambie la zona de su perfil.
+
 ## Seguridad y validaciones
 
 - El backend utiliza `SupabaseAuthGuard` y `RolesGuard`.
@@ -82,16 +88,61 @@ El funcionamiento sigue estos pasos:
 - El identificador del usuario se obtiene de `req.user.id`, evitando que el cliente indique otro identificador para modificar su perfil.
 - Las solicitudes del frontend incluyen el token de acceso en la cabecera `Authorization`.
 - Las validaciones se realizan tanto en el formulario como en el DTO del backend.
+- La consulta de la dirección privada del cliente está restringida: un trabajador que no está asignado al servicio no puede acceder a ella.
 
-## Verificación
+## Verificación y pruebas realizadas
 
-La implementación cuenta con:
+Las pruebas se realizaron desde la interfaz, mediante Postman y con consultas de verificación en Supabase.
 
-- Control de acceso por autenticación y rol.
-- Validaciones de los datos recibidos.
-- Comprobación de existencia y estado activo de la zona seleccionada.
-- Manejo de errores al consultar y actualizar el perfil.
-- Confirmación visual cuando los cambios se guardan correctamente.
+### 1. Pruebas desde el frontend
+
+| Prueba | Resultado |
+|---|---|
+| Consultar los datos del perfil. | Correcto. |
+| Editar nombre, celular y zona. | Correcto. |
+| Cancelar la edición y recuperar los datos anteriores. | Correcto. |
+| Guardar cambios y conservarlos después de recargar la página. | Correcto. |
+| Validar el número de celular desde el formulario. | Correcto. |
+| Cambiar la zona del perfil y comprobar que aparece seleccionada al crear una nueva solicitud. | Correcto. |
+
+### 2. Pruebas de API mediante Postman
+
+| Método y endpoint | Escenario | Resultado obtenido |
+|---|---|---|
+| `GET /client/profile` | Solicitud con token de cliente. | `200 OK`; devuelve los datos del perfil. |
+| `GET /client/zones` | Solicitud con token de cliente. | `200 OK`; devuelve las zonas activas. |
+| `PATCH /client/profile` | Actualización con datos válidos. | `200 OK`; devuelve el perfil actualizado. |
+| `PATCH /client/profile` | Nombre vacío. | `400 Bad Request`. |
+| `PATCH /client/profile` | Celular con menos de 7 dígitos. | `400 Bad Request`. |
+| `PATCH /client/profile` | Celular con letras. | `400 Bad Request`. |
+| `PATCH /client/profile` | Celular con más de 15 dígitos. | `400 Bad Request`. |
+| `PATCH /client/profile` | Identificador de zona inválido. | `400 Bad Request`. |
+| `GET /client/profile` | Solicitud sin token. | `401 Unauthorized`. |
+| `GET /client/profile` | Solicitud con token de trabajador. | `403 Forbidden`. |
+| `GET /client/zones` | Solicitud sin token. | `401 Unauthorized`. |
+
+Después de enviar datos inválidos, se volvió a consultar el perfil y se comprobó que los datos válidos previamente guardados permanecían sin cambios.
+
+### 3. Verificación de la zona en las solicitudes
+
+Se comprobó el comportamiento con dos solicitudes:
+
+- Una solicitud publicada cuando el perfil tenía asignada la Zona Central conservó esa zona después de cambiar el perfil a Zona Norte.
+- Una nueva solicitud creada con el perfil configurado en Zona Norte quedó registrada con el identificador correspondiente a Zona Norte en `repair_requests.zone_id`.
+
+Esto confirma que las nuevas solicitudes utilizan la zona actual del perfil y que las solicitudes existentes conservan la zona con la que fueron publicadas.
+
+### 4. Verificación de la dirección privada
+
+- La consulta de la dirección privada del propio cliente respondió `200 OK`. En la prueba realizada, el valor de `exactAddress` era `null`, ya que no había una dirección exacta registrada.
+- Al intentar consultar la dirección de ese cliente con el token de un trabajador no asignado, la API respondió `403 Forbidden` e indicó que la dirección solo está disponible para el trabajador asignado a un servicio activo.
+- No se realizó una prueba positiva con un trabajador asignado a un servicio activo. Por tanto, queda pendiente verificar ese escenario específico.
+
+## Resultado de las pruebas
+
+Las pruebas realizadas confirman el funcionamiento de la consulta y actualización del perfil, las validaciones, el control de acceso y la asociación de la zona del cliente con las nuevas solicitudes.
+
+La protección frente al acceso de trabajadores no asignados a la dirección privada también fue comprobada. Sin embargo, la condición de acceso permitido para un trabajador asignado a un servicio activo queda pendiente de una prueba específica.
 
 ## Archivos principales
 
