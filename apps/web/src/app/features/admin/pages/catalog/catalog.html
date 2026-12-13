@@ -1,0 +1,241 @@
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-icon">
+        <img src="/brand/arreglalo-ya-mark.svg" alt="" />
+      </span>
+      <div>
+        <h2>ArreglaloYa</h2>
+        <span>Administración</span>
+      </div>
+    </div>
+
+    <nav class="navigation">
+      <span class="nav-label">MENÚ PRINCIPAL</span>
+
+      <a routerLink="/admin">
+        <span class="nav-icon">▦</span>
+        Panel principal
+      </a>
+
+      <a routerLink="/admin/workers">
+        <span class="nav-icon">♙</span>
+        Revisión de trabajadores
+      </a>
+
+      <a routerLink="/admin/catalogo" class="active">
+        <span class="nav-icon">▤</span>
+        Categorías y zonas
+      </a>
+
+      <span class="nav-label secondary-label">OTRAS FUNCIONES</span>
+      <a routerLink="/admin/reclamos">Gestión de reclamos</a>
+      <a routerLink="/admin/reportes">Reportes</a>
+    </nav>
+
+    <a class="back-link" routerLink="/admin">Volver al panel</a>
+  </aside>
+
+  <main class="main-content">
+    <header class="page-header">
+      <div>
+        <span class="breadcrumb">Administración / Catálogo</span>
+        <h1>Administrar categorías y zonas</h1>
+        <p>Mantén actualizadas las opciones disponibles en la plataforma.</p>
+      </div>
+    </header>
+
+    <div *ngIf="errorMessage" class="error-message" role="alert">
+      {{ errorMessage }}
+    </div>
+    <div *ngIf="successMessage" class="success-message" role="status">
+      {{ successMessage }}
+    </div>
+
+    <section class="catalog-panel">
+      <div class="catalog-tabs" role="tablist" aria-label="Catálogo">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="tab === 'categories'"
+          [class.active]="tab === 'categories'"
+          (click)="selectTab('categories')"
+        >
+          Categorías
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="tab === 'zones'"
+          [class.active]="tab === 'zones'"
+          (click)="selectTab('zones')"
+        >
+          Zonas
+        </button>
+      </div>
+
+      <div *ngIf="loading" class="state-card" role="status">
+        <span class="loader" aria-hidden="true"></span>
+        <p>Cargando catálogo…</p>
+      </div>
+
+      <section *ngIf="!loading && tab === 'categories'">
+        <div class="section-heading">
+          <div>
+            <h2>Categorías</h2>
+            <p>Consulta y actualiza las categorías de servicios.</p>
+          </div>
+        </div>
+
+        <form
+          #categoryForm="ngForm"
+          class="catalog-form"
+          (ngSubmit)="saveCategory(categoryForm)"
+        >
+          <label>
+            Nombre
+            <input
+              name="categoryName"
+              [(ngModel)]="categoryDraft.name"
+              required
+              #categoryName="ngModel"
+            />
+          </label>
+          <small *ngIf="categoryName.invalid && categoryName.touched">
+            Ingresa un nombre.
+          </small>
+
+          <label>
+            Descripción
+            <textarea
+              name="categoryDescription"
+              [(ngModel)]="categoryDraft.description"
+            ></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button class="approve-button" type="submit"
+                    [disabled]="submitting || categoryForm.invalid">
+              {{ editingCategoryId ? 'Guardar cambios' : 'Crear categoría' }}
+            </button>
+            <button
+              *ngIf="editingCategoryId"
+              class="cancel-button"
+              type="button"
+              [disabled]="submitting"
+              (click)="cancelCategoryEdit(categoryForm)"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+
+        <div *ngIf="categories.length === 0" class="state-card">
+          <h2>No hay categorías registradas</h2>
+        </div>
+
+        <ul class="catalog-list">
+          <li *ngFor="let category of categories" class="table-card">
+            <div>
+              <strong>{{ category.name }}</strong>
+              <p>{{ category.description || 'Sin descripción' }}</p>
+            </div>
+            <span class="status-badge">
+              {{ category.is_active ? 'Activa' : 'Inactiva' }}
+            </span>
+            <button
+              class="secondary-button"
+              type="button"
+              (click)="editCategory(category, categoryForm)"
+            >
+              Editar
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <section *ngIf="!loading && tab === 'zones'">
+        <div class="section-heading">
+          <div>
+            <h2>Zonas de servicio</h2>
+            <p>Consulta y actualiza las zonas disponibles.</p>
+          </div>
+        </div>
+
+        <form
+          #zoneForm="ngForm"
+          class="catalog-form"
+          (ngSubmit)="saveZone(zoneForm)"
+        >
+          <label>
+            Nombre
+            <input
+              name="zoneName"
+              [(ngModel)]="zoneDraft.name"
+              required
+              #zoneName="ngModel"
+            />
+          </label>
+          <small *ngIf="zoneName.invalid && zoneName.touched">
+            Ingresa un nombre.
+          </small>
+
+          <label>
+            Ciudad
+            <input
+              name="zoneCity"
+              [(ngModel)]="zoneDraft.city"
+              [required]="!!editingZoneId"
+              #zoneCity="ngModel"
+            />
+          </label>
+          <small *ngIf="editingZoneId && zoneCity.invalid && zoneCity.touched">
+            La ciudad es obligatoria al editar una zona.
+          </small>
+          <small *ngIf="!editingZoneId">
+            Si se omite, se aplicará la ciudad predeterminada del sistema.
+          </small>
+
+          <div class="form-actions">
+            <button class="approve-button" type="submit"
+                    [disabled]="submitting || zoneForm.invalid">
+              {{ editingZoneId ? 'Guardar cambios' : 'Crear zona' }}
+            </button>
+            <button
+              *ngIf="editingZoneId"
+              class="cancel-button"
+              type="button"
+              [disabled]="submitting"
+              (click)="cancelZoneEdit(zoneForm)"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+
+        <div *ngIf="zones.length === 0" class="state-card">
+          <h2>No hay zonas registradas</h2>
+        </div>
+
+        <ul class="catalog-list">
+          <li *ngFor="let zone of zones" class="table-card">
+            <div>
+              <strong>{{ zone.name }}</strong>
+              <p>{{ zone.city }}</p>
+            </div>
+            <span class="status-badge">
+              {{ zone.is_active ? 'Activa' : 'Inactiva' }}
+            </span>
+            <button
+              class="secondary-button"
+              type="button"
+              (click)="editZone(zone, zoneForm)"
+            >
+              Editar
+            </button>
+          </li>
+        </ul>
+      </section>
+    </section>
+  </main>
+</div>
