@@ -69,7 +69,7 @@
     <label class="upload-box" for="photos">
       <span class="upload-icon" aria-hidden="true">＋</span>
       <span><strong>Selecciona imágenes de referencia</strong><small>JPG, PNG o WebP · máximo 10 MB cada una</small></span>
-      <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple [disabled]="!!createdRequestId()" (change)="onPhotosSelected($event)" />
+      <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple [disabled]="isSubmitting() || (!!createdRequestId() && !isDraftRecovery())" (change)="onPhotosSelected($event)" />
     </label>
     @if (selectedPhotoNames().length) {
       <ul class="photo-list" aria-label="Fotos seleccionadas">

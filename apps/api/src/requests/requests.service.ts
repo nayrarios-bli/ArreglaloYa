@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import { SupabaseService } from '../database/supabase.service.js';
 
@@ -28,6 +30,7 @@ interface CreateRequestInput {
   description: string;
   availableFrom?: string;
   availableUntil?: string;
+  expectedAttachmentCount: number;
 }
 
 @Injectable()
@@ -35,15 +38,54 @@ export class RequestsService {
   constructor(private readonly supabase: SupabaseService) {}
 
   async listMine(clientId: string) {
-    const { data, error } = await this.supabase.admin
-      .from('repair_requests')
-      .select('id, title, status, created_at, expires_at')
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false });
+  const { data, error } = await this.supabase.admin
+    .from('repair_requests')
+    .select(
+      'id, title, description, category_id, zone_id, status, available_from, available_until, created_at, expires_at, expected_attachment_count',
+    )
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
 
-    if (error) this.fail('No se pudieron consultar tus solicitudes.');
-    return data ?? [];
+  if (error) this.fail('No se pudieron consultar tus solicitudes.');
+
+  const requests = data ?? [];
+  const draftIds = requests
+    .filter((request) => request.status === 'draft')
+    .map((request) => request.id);
+
+  if (draftIds.length === 0) {
+    return requests.map((request) => ({
+      ...request,
+      uploadedPositions: [],
+    }));
   }
+
+  const { data: attachments, error: attachmentsError } =
+    await this.supabase.admin
+      .from('request_attachments')
+      .select('request_id, upload_position')
+      .in('request_id', draftIds)
+      .not('upload_position', 'is', null);
+
+  if (attachmentsError) {
+    this.fail('No se pudo consultar el progreso de las fotos.');
+  }
+
+  const positionsByRequest = new Map<string, number[]>();
+
+  for (const attachment of attachments ?? []) {
+    const positions = positionsByRequest.get(attachment.request_id) ?? [];
+    positions.push(attachment.upload_position);
+    positionsByRequest.set(attachment.request_id, positions);
+  }
+
+  return requests.map((request) => ({
+    ...request,
+    uploadedPositions: (positionsByRequest.get(request.id) ?? []).sort(
+      (left, right) => left - right,
+    ),
+  }));
+}
 
   async listCompatible(workerId: string) {
     const profile = await this.getWorkerMatch(workerId);
@@ -173,120 +215,216 @@ export class RequestsService {
   }
 
   async create(clientId: string, value: unknown) {
-    const input = parseCreateRequest(value);
-    const client = this.supabase.admin;
+  const input = parseCreateRequest(value);
 
-    const { data: category, error: categoryError } = await client
-      .from('categories')
-      .select('id')
-      .eq('id', input.categoryId)
-      .eq('is_active', true)
-      .maybeSingle();
+  const { data, error } = await this.supabase.admin.rpc(
+    'create_repair_request',
+    {
+      p_client_id: clientId,
+      p_category_id: input.categoryId,
+      p_zone_id: input.zoneId,
+      p_title: input.title,
+      p_description: input.description,
+      p_available_from: input.availableFrom ?? null,
+      p_available_until: input.availableUntil ?? null,
+      p_expected_attachment_count: input.expectedAttachmentCount,
+    },
+  );
 
-    if (categoryError) this.fail('No se pudo verificar la categoría.');
-    if (!category) throw new BadRequestException('La categoría no está disponible.');
+  if (error) {
+    const message = getSupabaseErrorMessage(error);
 
-    const { data: zone, error: zoneError } = await client
-      .from('service_zones')
-      .select('id')
-      .eq('id', input.zoneId)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (zoneError) this.fail('No se pudo verificar la zona.');
-    if (!zone) throw new BadRequestException('La zona no está disponible.');
-
-    const { data: profile, error: profileError } = await client
-      .from('client_profiles')
-      .update({ home_zone_id: input.zoneId })
-      .eq('user_id', clientId)
-      .select('user_id')
-      .maybeSingle();
-
-    if (profileError) this.fail('No se pudo guardar la zona en tu perfil.');
-    if (!profile) throw new NotFoundException('No se encontró el perfil del cliente.');
-
-    const { data, error } = await client
-      .from('repair_requests')
-      .insert({
-        client_id: clientId,
-        category_id: input.categoryId,
-        zone_id: input.zoneId,
-        title: input.title,
-        description: input.description,
-        available_from: input.availableFrom ?? null,
-        available_until: input.availableUntil ?? null,
-        status: 'open',
-      })
-      .select(
-        'id, title, description, category_id, zone_id, status, available_from, available_until, created_at',
-      )
-      .single();
-
-    if (error) this.fail('No se pudo publicar la solicitud.');
-    return data;
+    if (message.includes('category_unavailable')) {
+      throw new BadRequestException('La categoría no está disponible.');
+    }
+    if (message.includes('zone_unavailable')) {
+      throw new BadRequestException('La zona no está disponible.');
+    }
+    if (message.includes('client_profile_not_found')) {
+      throw new NotFoundException('No se encontró el perfil del cliente.');
+    }
+    this.fail('No se pudo crear la solicitud.');
   }
 
-  async addAttachment(clientId: string, requestId: string, file?: UploadedImage) {
-    if (!file) throw new BadRequestException('Adjunta una imagen.');
+  return data;
+}
 
-    const extension = IMAGE_EXTENSIONS[file.mimetype];
-    if (!extension || !hasValidImageSignature(file.buffer, file.mimetype)) {
-      throw new BadRequestException('El formato debe ser JPEG, PNG o WebP.');
+  async addAttachment(
+  clientId: string,
+  requestId: string,
+  position: number,
+  file?: UploadedImage,
+) {
+  if (!file) throw new BadRequestException('Adjunta una imagen.');
+  if (!Number.isInteger(position) || position < 1) {
+    throw new BadRequestException('La posición de la foto no es válida.');
+  }
+
+  const extension = IMAGE_EXTENSIONS[file.mimetype];
+  if (!extension || !hasValidImageSignature(file.buffer, file.mimetype)) {
+    throw new BadRequestException('El formato debe ser JPEG, PNG o WebP.');
+  }
+  if (!file.size || file.size > MAX_ATTACHMENT_BYTES) {
+    throw new BadRequestException('La imagen debe pesar como máximo 10 MB.');
+  }
+
+  const client = this.supabase.admin;
+
+  const { data: request, error: requestError } = await client
+    .from('repair_requests')
+    .select('id, status, expected_attachment_count')
+    .eq('id', requestId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (requestError) this.fail('No se pudo verificar la solicitud.');
+  if (!request) throw new NotFoundException('No se encontró la solicitud.');
+
+  if (position > request.expected_attachment_count) {
+    throw new BadRequestException('La posición supera el total de fotos esperado.');
+  }
+
+  const contentHash = createHash('sha256').update(file.buffer).digest('hex');
+  const filename = `${position}-${contentHash}.${extension}`;
+  const storagePath = `${requestId}/${filename}`;
+  const bucket = process.env.SUPABASE_REQUEST_PHOTOS_BUCKET ?? 'request-photos';
+  const storage = client.storage.from(bucket);
+
+  const { data: existing, error: existingError } = await client
+    .from('request_attachments')
+    .select('id, storage_path, uploaded_at, upload_position')
+    .eq('request_id', requestId)
+    .eq('upload_position', position)
+    .maybeSingle();
+
+  if (existingError) this.fail('No se pudo consultar la foto registrada.');
+
+  if (existing) {
+    if (existing.storage_path !== storagePath) {
+      throw new ConflictException(
+        'Ya existe una foto registrada para esa posición. Actualiza el borrador para consultar el progreso.',
+      );
     }
-    if (!file.size || file.size > MAX_ATTACHMENT_BYTES) {
-      throw new BadRequestException('La imagen debe pesar como máximo 10 MB.');
-    }
 
-    const client = this.supabase.admin;
-    const { data: request, error: requestError } = await client
-      .from('repair_requests')
-      .select('id')
-      .eq('id', requestId)
-      .eq('client_id', clientId)
-      .maybeSingle();
-
-    if (requestError) this.fail('No se pudo verificar la solicitud.');
-    if (!request) throw new NotFoundException('No se encontró la solicitud.');
-
-    const bucket = process.env.SUPABASE_REQUEST_PHOTOS_BUCKET ?? 'request-photos';
-    const storagePath = `${requestId}/${randomUUID()}.${extension}`;
-    const storage = client.storage.from(bucket);
-    const { error: uploadError } = await storage.upload(storagePath, file.buffer, {
-      contentType: file.mimetype,
-      upsert: false,
-    });
-
-    if (uploadError) this.fail('No se pudo subir la imagen al almacenamiento.');
-
-    const { data: attachment, error: insertError } = await client
-      .from('request_attachments')
-      .insert({ request_id: requestId, storage_path: storagePath })
-      .select('id, storage_path, uploaded_at')
-      .single();
-
-    if (insertError) {
-      await storage.remove([storagePath]);
-      this.fail('No se pudo asociar la imagen a la solicitud.');
-    }
-
-    const { data: signedUrl, error: signedUrlError } = await storage.createSignedUrl(
-      storagePath,
-      SIGNED_URL_TTL_SECONDS,
-    );
-
-    if (signedUrlError) {
-      await client.from('request_attachments').delete().eq('id', attachment.id);
-      await storage.remove([storagePath]);
-      this.fail('No se pudo generar el enlace temporal de la imagen.');
-    }
-
+    const publication = await this.tryPublish(clientId, requestId);
     return {
-      ...attachment,
-      signedUrl: signedUrl.signedUrl,
-      signedUrlExpiresInSeconds: SIGNED_URL_TTL_SECONDS,
+      ...existing,
+      published: publication.published,
+      status: publication.status,
     };
   }
+
+  if (request.status !== 'draft') {
+    throw new ConflictException('La solicitud ya no está en estado borrador.');
+  }
+
+  const { error: uploadError } = await storage.upload(storagePath, file.buffer, {
+    contentType: file.mimetype,
+    upsert: false,
+  });
+
+  if (uploadError && !(await this.storageObjectExists(storage, requestId, filename))) {
+    this.fail('No se pudo subir la imagen al almacenamiento.');
+  }
+
+  const { data: attachment, error: insertError } = await client
+    .from('request_attachments')
+    .insert({
+      request_id: requestId,
+      storage_path: storagePath,
+      upload_position: position,
+    })
+    .select('id, storage_path, uploaded_at, upload_position')
+    .single();
+
+  let savedAttachment = attachment;
+
+  if (insertError) {
+    if (insertError.code !== '23505') {
+      this.fail('No se pudo registrar la foto de la solicitud.');
+    }
+
+    const { data: concurrentAttachment, error: concurrentError } = await client
+      .from('request_attachments')
+      .select('id, storage_path, uploaded_at, upload_position')
+      .eq('request_id', requestId)
+      .eq('upload_position', position)
+      .maybeSingle();
+
+    if (concurrentError) {
+      this.fail('No se pudo verificar la foto registrada.');
+    }
+
+    if (!concurrentAttachment) {
+      this.fail('No se pudo confirmar el registro de la foto.');
+    }
+
+    if (concurrentAttachment.storage_path !== storagePath) {
+      // Solo se retira este objeto si no fue registrado por la solicitud.
+      await storage.remove([storagePath]);
+      throw new ConflictException(
+        'Otra carga registró una foto distinta para esa posición.',
+      );
+    }
+
+    savedAttachment = concurrentAttachment;
+  }
+
+  const publication = await this.tryPublish(clientId, requestId);
+
+  return {
+    ...savedAttachment,
+    published: publication.published,
+    status: publication.status,
+  };
+}
+
+private async storageObjectExists(
+  storage: ReturnType<typeof this.supabase.admin.storage.from>,
+  folder: string,
+  filename: string,
+): Promise<boolean> {
+  const { data, error } = await storage.list(folder, {
+    search: filename,
+    limit: 100,
+    offset: 0,
+  });
+
+  if (error) return false;
+  return (data ?? []).some((item) => item.name === filename);
+}
+
+private async tryPublish(clientId: string, requestId: string) {
+  const { data, error } = await this.supabase.admin.rpc(
+    'publish_repair_request',
+    {
+      p_client_id: clientId,
+      p_request_id: requestId,
+    },
+  );
+
+  if (error) {
+    const message = getSupabaseErrorMessage(error);
+
+    if (message.includes('attachments_incomplete')) {
+      return { published: false, status: 'draft' };
+    }
+    if (message.includes('request_not_found')) {
+      throw new NotFoundException('No se encontró la solicitud.');
+    }
+    if (message.includes('request_not_draft')) {
+      throw new ConflictException('La solicitud ya no está en estado borrador.');
+    }
+
+    this.fail('No se pudo completar la publicación de la solicitud.');
+  }
+
+  return {
+    published: true,
+    status: 'open',
+    request: data,
+  };
+}
 
   private fail(message: string): never {
     throw new InternalServerErrorException(message);
@@ -299,35 +437,156 @@ function parseCreateRequest(value: unknown): CreateRequestInput {
   }
 
   const input = value as Record<string, unknown>;
-  const categoryId = typeof input['categoryId'] === 'string' ? input['categoryId'].trim() : '';
-  const zoneId = typeof input['zoneId'] === 'string' ? input['zoneId'].trim() : '';
-  const title = typeof input['title'] === 'string' ? input['title'].trim() : '';
+  const categoryId =
+    typeof input['categoryId'] === 'string' ? input['categoryId'].trim() : '';
+  const zoneId =
+    typeof input['zoneId'] === 'string' ? input['zoneId'].trim() : '';
+  const title =
+    typeof input['title'] === 'string' ? input['title'].trim() : '';
   const description =
-    typeof input['description'] === 'string' ? input['description'].trim() : '';
+    typeof input['description'] === 'string'
+      ? input['description'].trim()
+      : '';
   const availableFrom = optionalDate(input['availableFrom'], 'availableFrom');
   const availableUntil = optionalDate(input['availableUntil'], 'availableUntil');
+  const expectedAttachmentCount = input['expectedAttachmentCount'];
 
-  if (!isUuid(categoryId)) throw new BadRequestException('Selecciona una categoría válida.');
-  if (!isUuid(zoneId)) throw new BadRequestException('Selecciona una zona válida.');
+  if (!isUuid(categoryId)) {
+    throw new BadRequestException('Selecciona una categoría válida.');
+  }
+  if (!isUuid(zoneId)) {
+    throw new BadRequestException('Selecciona una zona válida.');
+  }
   if (title.length < 5 || title.length > 120) {
     throw new BadRequestException('El título debe tener entre 5 y 120 caracteres.');
   }
   if (description.length < 20 || description.length > 3000) {
-    throw new BadRequestException('La descripción debe tener entre 20 y 3000 caracteres.');
+    throw new BadRequestException(
+      'La descripción debe tener entre 20 y 3000 caracteres.',
+    );
   }
-  if (availableFrom && availableUntil && Date.parse(availableUntil) <= Date.parse(availableFrom)) {
-    throw new BadRequestException('La fecha final debe ser posterior a la inicial.');
+  if (
+    !Number.isInteger(expectedAttachmentCount) ||
+    (expectedAttachmentCount as number) < 0
+  ) {
+    throw new BadRequestException('El total de fotos no es válido.');
+  }
+  if (
+    availableFrom &&
+    availableUntil &&
+    Date.parse(availableUntil) <= Date.parse(availableFrom)
+  ) {
+    throw new BadRequestException(
+      'La fecha final debe ser posterior a la inicial.',
+    );
   }
 
-  return { categoryId, zoneId, title, description, availableFrom, availableUntil };
+  return {
+    categoryId,
+    zoneId,
+    title,
+    description,
+    availableFrom,
+    availableUntil,
+    expectedAttachmentCount: expectedAttachmentCount as number,
+  };
 }
 
 function optionalDate(value: unknown, field: string): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
-  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+  if (typeof value !== 'string') {
     throw new BadRequestException(`El campo ${field} debe ser una fecha válida.`);
   }
-  return new Date(value).toISOString();
+
+  // datetime-local llega sin zona; se interpreta explícitamente como hora boliviana.
+  const localMatch =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+
+  if (localMatch) {
+    const [, year, month, day, hour, minute, second = '0'] = localMatch;
+    return laPazLocalTimeToIso(
+      Number(year),
+      Number(month),
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+      field,
+    );
+  }
+
+  // También acepta un ISO con zona explícita.
+  const timestamp = Date.parse(value);
+  if (Number.isNaN(timestamp)) {
+    throw new BadRequestException(`El campo ${field} debe ser una fecha válida.`);
+  }
+  return new Date(timestamp).toISOString();
+}
+
+function laPazLocalTimeToIso(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+  field: string,
+): string {
+  const target = Date.UTC(year, month - 1, day, hour, minute, second);
+  let guess = target;
+
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const values = Object.fromEntries(
+      formatter
+        .formatToParts(new Date(guess))
+        .filter((part) => part.type !== 'literal')
+        .map((part) => [part.type, Number(part.value)]),
+    );
+
+    const represented = Date.UTC(
+      values['year'],
+      values['month'] - 1,
+      values['day'],
+      values['hour'],
+      values['minute'],
+      values['second'],
+    );
+
+    const difference = target - represented;
+    if (difference === 0) break;
+    guess += difference;
+  }
+
+  const check = Object.fromEntries(
+    formatter
+      .formatToParts(new Date(guess))
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, Number(part.value)]),
+  );
+
+  if (
+    check['year'] !== year ||
+    check['month'] !== month ||
+    check['day'] !== day ||
+    check['hour'] !== hour ||
+    check['minute'] !== minute ||
+    check['second'] !== second
+  ) {
+    throw new BadRequestException(`El campo ${field} no es una hora válida.`);
+  }
+
+  return new Date(guess).toISOString();
 }
 
 function isUuid(value: string): boolean {
@@ -354,4 +613,9 @@ function hasValidImageSignature(buffer: Buffer, mimeType: string): boolean {
   }
 
   return false;
+}
+function getSupabaseErrorMessage(error: unknown): string {
+  if (!error || typeof error !== 'object') return '';
+  const message = (error as { message?: unknown }).message;
+  return typeof message === 'string' ? message : '';
 }

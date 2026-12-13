@@ -135,11 +135,23 @@
             <ul class="request-list">
               @for (request of requests(); track request.id) {
                 <li>
-                  <span>{{ request.title }} · {{ request.status }}</span>
+                 <span>{{ request.title }} · {{ request.status }}</span>
+
                   @if (request.status === 'open') {
-                    <a [routerLink]="['/cliente/solicitudes', request.id, 'ofertas']">Revisar ofertas</a>
+                 <a [routerLink]="['/cliente/solicitudes', request.id, 'ofertas']">
+                  Revisar ofertas
+                  </a>
                   }
-                </li>
+
+                  @if (request.status === 'draft') {
+                   <a
+                    [routerLink]="['/solicitudes/nueva']"
+                   [queryParams]="{ requestId: request.id }"
+                    >
+                    Continuar borrador
+                   </a>
+                 }
+                 </li>
               }
             </ul>
           }
