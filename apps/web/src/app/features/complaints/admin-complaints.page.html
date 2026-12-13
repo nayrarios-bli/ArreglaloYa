@@ -23,6 +23,9 @@
       <p class="status-text">No hay reclamos registrados.</p>
     } @else {
       <p class="count-text">Total: {{ complaints().length }} reclamo(s)</p>
+      @if (successMessage()) {
+        <p class="success-message" role="status">{{ successMessage() }}</p>
+      }
 
       <div class="table-wrap">
         <table>
@@ -32,8 +35,7 @@
               <th scope="col">Servicio</th>
               <th scope="col">Abierto por</th>
               <th scope="col">Descripción</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Resolución</th>
+              <th scope="col">Atención administrativa</th>
             </tr>
           </thead>
           <tbody>
@@ -45,11 +47,41 @@
                 <td><code>{{ complaint.service_id }}</code></td>
                 <td><code>{{ complaint.opened_by }}</code></td>
                 <td class="description-cell">{{ complaint.description }}</td>
-                <td>
-                  <span class="status-badge">{{ statusLabel(complaint.status) }}</span>
-                </td>
-                <td class="description-cell">
-                  {{ complaint.resolution || '—' }}
+                <td class="management-cell">
+                  <label class="field-label" [for]="'status-' + complaint.id">Estado</label>
+                  <select
+                    [id]="'status-' + complaint.id"
+                    [ngModel]="draftFor(complaint).status"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="updateDraft(complaint, { status: $event })"
+                    [disabled]="savingId() !== null"
+                  >
+                    @for (status of statuses; track status.value) {
+                      <option [value]="status.value">{{ status.label }}</option>
+                    }
+                  </select>
+                  <label class="field-label" [for]="'resolution-' + complaint.id">Resolución</label>
+                  <textarea
+                    [id]="'resolution-' + complaint.id"
+                    rows="3"
+                    maxlength="3000"
+                    [ngModel]="draftFor(complaint).resolution"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="updateDraft(complaint, { resolution: $event })"
+                    placeholder="Describe la atención realizada"
+                    [disabled]="savingId() !== null"
+                  ></textarea>
+                  @if (rowErrors()[complaint.id]) {
+                    <p class="row-error" role="alert">{{ rowErrors()[complaint.id] }}</p>
+                  }
+                  <button
+                    type="button"
+                    class="save-button"
+                    (click)="saveComplaint(complaint)"
+                    [disabled]="savingId() !== null"
+                  >
+                    {{ savingId() === complaint.id ? 'Guardando…' : 'Guardar cambios' }}
+                  </button>
                 </td>
               </tr>
             }

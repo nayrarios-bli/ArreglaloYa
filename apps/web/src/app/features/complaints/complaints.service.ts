@@ -21,6 +21,13 @@ export interface CreateComplaintPayload {
   description: string;
 }
 
+export type ComplaintStatus = 'open' | 'in_review' | 'resolved' | 'closed';
+
+export interface UpdateComplaintPayload {
+  status: ComplaintStatus;
+  resolution: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ComplaintsService {
   private readonly http = inject(HttpClient);
@@ -55,6 +62,15 @@ export class ComplaintsService {
     }
 
     return this.http.get<Complaint[]>(`${API_URL}/complaints`, { headers });
+  }
+
+  updateComplaint(id: string, payload: UpdateComplaintPayload): Observable<Complaint> {
+    const headers = this.authHeaders();
+    if (!headers) {
+      return throwError(() => new Error('No hay una sesión activa.'));
+    }
+
+    return this.http.patch<Complaint>(`${API_URL}/complaints/${encodeURIComponent(id)}`, payload, { headers });
   }
 
   private authHeaders(): HttpHeaders | null {

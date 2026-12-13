@@ -183,6 +183,69 @@ td code {
   white-space: nowrap;
 }
 
+.success-message {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #c8e5d3;
+  border-radius: 8px;
+  background: #eef8f1;
+  color: #246144;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.management-cell {
+  min-width: 245px;
+}
+
+.field-label {
+  display: block;
+  margin: 0 0 5px;
+  color: var(--ay-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.management-cell select,
+.management-cell textarea {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--ay-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ay-text);
+  font: inherit;
+}
+
+.management-cell textarea {
+  resize: vertical;
+}
+
+.save-button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ay-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.save-button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.row-error {
+  margin: 0 0 8px;
+  color: #a3362b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 @media (max-width: 640px) {
   .admin-card {
     padding: 30px 22px;
