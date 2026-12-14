@@ -5,6 +5,16 @@
     <span>Arreglalo<span class="brand-accent">Ya</span></span>
   </a>
 
+  <details class="mobile-menu">
+    <summary aria-label="Abrir menú del cliente"><span>Menú</span><span aria-hidden="true">☰</span></summary>
+    <nav class="mobile-menu-panel" aria-label="Navegación del cliente">
+      <a href="#inicio">Inicio</a>
+      <a routerLink="/servicios">Mis servicios</a>
+      <a routerLink="/cliente/perfil">Mi perfil</a>
+      <button type="button" (click)="logout()">Cerrar sesión</button>
+    </nav>
+  </details>
+
   <nav class="navigation" aria-label="Navegación del cliente">
     <a
       href="#inicio"
@@ -23,7 +33,7 @@
     </a>
   </nav>
 
-  <button class="logout-button" type="button" (click)="logout()">
+  <button class="logout-button desktop-logout" type="button" (click)="logout()">
     Cerrar sesión
   </button>
 </header>
@@ -97,7 +107,7 @@
     </div>
 
     <div class="request-action">
-      <a routerLink="/solicitudes/nueva">+ Crear solicitud</a>
+      <a routerLink="/solicitudes/nueva" [queryParams]="{ returnUrl: '/cliente' }">+ Crear solicitud</a>
     </div>
   </section>
 
@@ -146,6 +156,7 @@
                   @if (request.status === 'draft') {
                    <a
                     [routerLink]="['/solicitudes/nueva']"
+                   [queryParams]="{ returnUrl: '/cliente' }"
                    [queryParams]="{ requestId: request.id }"
                     >
                     Continuar borrador

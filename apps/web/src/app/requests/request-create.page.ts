@@ -8,7 +8,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import {
   CatalogApiService,
@@ -38,6 +38,7 @@ export class RequestCreatePage implements OnInit {
   private readonly requestsApi = inject(RequestsApiService);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly categories = signal<CatalogCategory[]>([]);
   readonly zones = signal<CatalogZone[]>([]);
@@ -225,6 +226,7 @@ export class RequestCreatePage implements OnInit {
         this.published.set(true);
         this.feedbackType.set('info');
         this.feedback.set(`Solicitud publicada correctamente. Código: ${created.id}`);
+        this.returnToOrigin();
         return;
       }
 
@@ -285,6 +287,7 @@ export class RequestCreatePage implements OnInit {
           ? 'La solicitud se publicó, pero quedaron fotos pendientes de cargar.'
           : `Solicitud publicada correctamente. Código: ${requestId}`,
       );
+      this.returnToOrigin();
     } catch (error) {
       this.feedbackType.set('error');
       this.feedback.set(
@@ -339,6 +342,14 @@ export class RequestCreatePage implements OnInit {
         this.apiErrorMessage(error, 'No se pudo recuperar el borrador.'),
       );
     }
+  }
+
+  private returnToOrigin(): void {
+    const requestedUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    const returnUrl = requestedUrl === '/' || requestedUrl === '/cliente'
+      ? requestedUrl
+      : '/cliente';
+    void this.router.navigateByUrl(returnUrl);
   }
 
   private apiErrorMessage(error: unknown, fallback: string): string {

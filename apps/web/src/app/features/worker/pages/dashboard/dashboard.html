@@ -6,6 +6,17 @@
     <span class="brand-context">Espacio trabajador</span>
   </a>
 
+  <details class="mobile-menu">
+    <summary aria-label="Abrir menú del trabajador"><span>Menú</span><span aria-hidden="true">☰</span></summary>
+    <nav class="mobile-menu-panel" aria-label="Navegación del trabajador">
+      <a routerLink="/trabajador">Panel</a>
+      <a routerLink="/trabajador/solicitudes">Solicitudes compatibles</a>
+      <a routerLink="/servicios">Mis servicios</a>
+      <a routerLink="/trabajador/perfil">Mi perfil</a>
+      <button type="button" (click)="logout()">Cerrar sesión</button>
+    </nav>
+  </details>
+
   <nav class="top-nav" aria-label="Navegación del trabajador">
     <a class="nav-link active" routerLink="/trabajador" aria-current="page">Panel</a>
     <a class="nav-link" routerLink="/trabajador/solicitudes">Solicitudes compatibles</a>

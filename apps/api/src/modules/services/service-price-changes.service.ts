@@ -47,7 +47,12 @@ export class ServicePriceChangesService {
 
   private fail(error: { code: string; message: string }): never {
     if (error.code === 'P0002') throw new NotFoundException(error.message);
-    if (error.code === '55000') throw new ConflictException(error.message);
+    if (error.code === '55000') {
+      if (error.message?.includes('service_already_paid')) {
+        throw new ConflictException('No se puede cambiar el precio después de registrar el pago.');
+      }
+      throw new ConflictException(error.message);
+    }
     if (error.code === '22023') throw new BadRequestException(error.message);
     if (['42703', 'PGRST204', 'PGRST202', '42883'].includes(error.code)) {
       this.logger.warn('Esquema de aumentos incompleto. Código de Supabase: ' + error.code);

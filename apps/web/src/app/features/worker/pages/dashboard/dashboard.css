@@ -121,11 +121,11 @@
 }
 
 @media (max-width: 620px) {
-  .topbar { position: static; align-items: flex-start; flex-direction: column; gap: 12px; padding: 15px 18px; }
-  .brand-context { font-size: 10px; }
-  .top-nav { flex-wrap: wrap; width: 100%; justify-content: space-between; gap: 10px; }
-  .nav-link { font-size: 10px; }
-  .logout-button { min-height: 34px; padding: 0 9px; font-size: 10px; }
+  .topbar { position: sticky; align-items: center; flex-direction: row; gap: 10px; padding: 10px 14px; }
+  .brand { min-width: 0; gap: 7px; font-size: 13px; }
+  .brand-context, .brand-divider { display: none; }
+  .brand-mark { width: 30px; height: 30px; }
+  .top-nav { display: none; }
   .dashboard { width: calc(100% - 32px); padding-top: 21px; }
   .welcome-panel { grid-template-columns: 1fr; padding: 27px 23px 20px; border-radius: 20px; }
   .welcome-copy h1 { font-size: clamp(2.25rem, 10vw, 3.1rem); }

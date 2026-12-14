@@ -6,6 +6,15 @@
       <span>ArreglaloYa</span>
     </div>
 
+    <details class="mobile-menu mobile-menu--inverse">
+      <summary aria-label="Abrir menú de superadministración"><span>Menú</span><span aria-hidden="true">☰</span></summary>
+      <nav class="mobile-menu-panel" aria-label="Opciones de superadministración">
+        <span>Panel de superadministrador</span>
+        <a routerLink="/admin/workers">Revisar trabajadores</a>
+        <button type="button" (click)="logout()">Cerrar sesión</button>
+      </nav>
+    </details>
+
     <div class="user-area">
       <span class="user-label">Panel de superadministrador</span>
       <a class="workers-review-link" routerLink="/admin/workers">

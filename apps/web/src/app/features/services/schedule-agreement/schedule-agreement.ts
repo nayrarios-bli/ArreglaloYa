@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth.service';
 import { ScheduleApiService, type ScheduledService } from './schedule-api.service';
 
@@ -15,6 +15,7 @@ export class ScheduleAgreement implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly api = inject(ScheduleApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly services = signal<ScheduledService[]>([]);
   readonly selectedId = signal('');
@@ -97,8 +98,8 @@ export class ScheduleAgreement implements OnInit {
           ? { ...item, scheduled_start: updated.scheduled_start, scheduled_end: updated.scheduled_end }
           : item));
         this.syncFields();
-        this.success.set('Horario registrado. Ambas partes pueden consultarlo en Mis servicios.');
         this.saving.set(false);
+        this.returnToServices();
       },
       error: (error: HttpErrorResponse) => {
         this.error.set(this.errorMessage(error));
@@ -115,6 +116,11 @@ export class ScheduleAgreement implements OnInit {
     const service = this.selected();
     this.start.set(service?.scheduled_start ? toLocalInput(service.scheduled_start) : '');
     this.end.set(service?.scheduled_end ? toLocalInput(service.scheduled_end) : '');
+  }
+
+  private returnToServices(): void {
+    const requestedUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    void this.router.navigateByUrl(requestedUrl === '/servicios' ? requestedUrl : '/servicios');
   }
 
   private errorMessage(error: HttpErrorResponse): string {

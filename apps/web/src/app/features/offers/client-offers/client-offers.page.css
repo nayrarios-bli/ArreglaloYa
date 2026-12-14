@@ -63,3 +63,10 @@ button:disabled {
   background: #ecfdf3;
   color: #027a48;
 }
+
+@media (max-width: 600px) {
+  .offers-page { width: min(100% - 1.25rem, 760px); margin: 1rem auto; }
+  .offer-card { padding: 1rem; }
+  .worker-profile { padding: .85rem; }
+  button { min-height: 44px; }
+}

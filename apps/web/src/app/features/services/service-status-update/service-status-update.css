@@ -24,7 +24,14 @@
 .alert-ok { background: #e6f4ec; color: #1e6a4a; }
 .alert-muted { background: #f1f4f1; color: #4b5a52; }
 .note { margin: 18px 0 0; text-align: center; color: var(--ay-muted); font-size: 12px; }
-@media (max-width: 520px) { .status-card { padding: 26px 18px; } .confirm-actions { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .status-page { padding: 16px 12px; }
+  .status-card { padding: 24px 16px; }
+  .confirm-actions { grid-template-columns: 1fr; }
+  .steps { gap: 4px; }
+  .step { min-width: 0; font-size: 11px; }
+  .step-label { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+}
 .list-header, .status-header { margin-top: 24px; text-align: left; }
 .list-header h1, .status-header h1 {
   font-size: clamp(1.9rem, 5vw, 3rem);

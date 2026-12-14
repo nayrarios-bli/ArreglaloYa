@@ -31,6 +31,25 @@ export class PaymentsController {
     return this.payments.listForUser(request.user.id, request.userRole);
   }
 
+  @Post(':serviceId/payment-intents')
+  @Roles('worker')
+  createIntent(
+    @Req() request: AuthenticatedRequest,
+    @Param('serviceId', ParseUUIDPipe) serviceId: string,
+    @Body() body: unknown,
+  ) {
+    return this.payments.createIntent(serviceId, request.user.id, request.userRole, body);
+  }
+
+  @Post('payment-intents/:paymentId/confirm')
+  @Roles('client')
+  confirmSimulatedPayment(
+    @Req() request: AuthenticatedRequest,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+  ) {
+    return this.payments.confirmSimulatedPayment(paymentId, request.user.id, request.userRole);
+  }
+
   @Post(':serviceId/payment-confirmations')
   @Roles('client', 'worker')
   confirm(
