@@ -41,10 +41,17 @@ describe('OffersService', () => {
     expect(repository.getRequest).not.toHaveBeenCalled();
   });
 
-  it('rejects requests that already have a selected offer', async () => {
-    const { service } = createService({ hasSelectedOffer: true });
+  it('propagates selected offer conflicts from the repository', async () => {
+    const { service, repository } = createService();
+    repository.createOffer.mockRejectedValueOnce(
+      new ConflictException(
+        'La solicitud ya no está disponible para recibir ofertas.',
+      ),
+    );
 
-    await expect(service.createOffer(REQUEST_ID, WORKER_ID, validInput())).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.createOffer(REQUEST_ID, WORKER_ID, validInput()),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('rejects requests that do not match the worker profile', async () => {
@@ -65,7 +72,6 @@ function validInput(): CreateOfferDto {
 
 function createService(options: {
   reviewStatus?: string;
-  hasSelectedOffer?: boolean;
   hasCategory?: boolean;
 } = {}) {
   const repository = {
@@ -77,7 +83,6 @@ function createService(options: {
       status: 'open',
       expires_at: '2099-12-31T23:59:59.000Z',
     }),
-    hasSelectedOffer: vi.fn().mockResolvedValue(options.hasSelectedOffer ?? false),
     workerHasCategory: vi.fn().mockResolvedValue(options.hasCategory ?? true),
     workerHasZone: vi.fn().mockResolvedValue(true),
     createOffer: vi.fn().mockResolvedValue(createdOffer),

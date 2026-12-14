@@ -14,7 +14,9 @@ export class ProfilesService {
   async getPublicProfile(id: string) {
     const { data: profile, error } = await this.supabase.admin
       .from('profiles')
-      .select('id, full_name, role, worker_profiles(bio, review_status), client_profiles(home_zone_id, service_zones(name, city))')
+      .select(
+        'id, full_name, role, worker_profiles(bio, review_status)',
+      )
       .eq('id', id)
       .maybeSingle();
 
@@ -24,17 +26,11 @@ export class ProfilesService {
     const worker = Array.isArray(profile.worker_profiles)
       ? profile.worker_profiles[0]
       : profile.worker_profiles;
-    const client = Array.isArray(profile.client_profiles)
-      ? profile.client_profiles[0]
-      : profile.client_profiles;
-    const zone = client?.service_zones;
-
     return {
       id: profile.id,
       fullName: profile.full_name,
       role: profile.role,
       ...(worker?.review_status === 'approved' ? { bio: worker.bio } : {}),
-      ...(zone ? { zone: Array.isArray(zone) ? zone[0] : zone } : {}),
     };
   }
 

@@ -37,6 +37,7 @@ export class MyProfilePage implements OnInit {
   readonly profile = signal<PublicProfile | null>(null);
   readonly loadingProfile = signal(false);
   readonly profileError = signal('');
+  readonly zoneError = signal('');
   readonly saving = signal(false);
   readonly successMessage = signal('');
   readonly errorMessage = signal('');
@@ -60,6 +61,7 @@ export class MyProfilePage implements OnInit {
 
     if (this.role === 'client') {
       this.loadZones();
+      this.loadOwnClientProfile();
       this.loadPrivateAddress();
     }
   }
@@ -102,6 +104,24 @@ export class MyProfilePage implements OnInit {
       },
       error: () => {
         this.zonesUnavailable.set(true);
+      },
+    });
+  }
+
+  loadOwnClientProfile(): void {
+    this.zoneError.set('');
+
+    this.profilesService.getMyClientProfile().subscribe({
+      next: (profile) => {
+        this.homeZoneId = profile.homeZoneId ?? '';
+      },
+      error: (error: unknown) => {
+        this.zoneError.set(
+          this.extractMessage(
+            error,
+            'No se pudo cargar la zona de tu perfil.',
+          ),
+        );
       },
     });
   }
@@ -217,6 +237,16 @@ export class MyProfilePage implements OnInit {
     }
 
     return role;
+  }
+
+  currentZoneLabel(): string {
+    const zone = this.zones().find(
+      (item) => item.id === this.homeZoneId,
+    );
+
+    return zone
+      ? `${zone.name} — ${zone.city}`
+      : 'Zona actual registrada';
   }
 
   private extractMessage(error: unknown, fallback: string): string {

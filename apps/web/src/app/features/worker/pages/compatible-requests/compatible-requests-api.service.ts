@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../../../../core/api-url';
 
+export type RequestPriority = 'normal' | 'medium' | 'high' | 'urgent';
+
 export interface CompatibleRequest {
   id: string;
   title: string;
@@ -13,6 +15,7 @@ export interface CompatibleRequest {
   available_until: string | null;
   created_at: string;
   expires_at: string;
+  priority: RequestPriority;
   category: { id: string; name: string } | null;
   zone: { id: string; name: string; city: string } | null;
 }

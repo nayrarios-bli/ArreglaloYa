@@ -51,11 +51,12 @@ export class CompatibleRequests implements OnInit {
   }
 
   formatDate(value: string): string {
-    return new Intl.DateTimeFormat('es-BO', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(value));
-  }
+  return new Intl.DateTimeFormat('es-BO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/La_Paz',
+  }).format(new Date(value));
+}
 
   availability(request: CompatibleRequest): string {
     if (!request.available_from && !request.available_until) {

@@ -33,6 +33,21 @@ interface CreateRequestInput {
   expectedAttachmentCount: number;
 }
 
+type RequestPriority = 'normal' | 'medium' | 'high' | 'urgent';
+
+interface RequestPriorityRow {
+  request_id: string;
+  priority: RequestPriority | null;
+  has_active_offers: boolean;
+}
+
+const PRIORITY_RANK: Record<RequestPriority, number> = {
+  normal: 1,
+  medium: 2,
+  high: 3,
+  urgent: 4,
+};
+
 @Injectable()
 export class RequestsService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -95,23 +110,42 @@ export class RequestsService {
       .from('repair_requests')
       .select('id, title, description, category_id, zone_id, available_from, available_until, created_at, expires_at')
       .eq('status', 'open')
-      .gt('expires_at', new Date().toISOString())
       .in('category_id', profile.categories.map((category) => category.id))
       .in('zone_id', profile.zones.map((zone) => zone.id))
       .order('created_at', { ascending: false });
 
     if (error) this.fail('No se pudieron consultar las solicitudes compatibles.');
 
+    const requests = data ?? [];
+    if (requests.length === 0) {
+      return { profileReady: true, requests: [] };
+    }
+
+    const priorityByRequest = await this.getCompatiblePriorityMap(
+      requests.map((request) => request.id),
+    );
+
     const categories = new Map(profile.categories.map((category) => [category.id, category]));
     const zones = new Map(profile.zones.map((zone) => [zone.id, zone]));
 
     return {
       profileReady: true,
-      requests: (data ?? []).map((request) => ({
-        ...request,
-        category: categories.get(request.category_id) ?? null,
-        zone: zones.get(request.zone_id) ?? null,
-      })),
+      requests: requests
+        .flatMap((request) => {
+          const priority = priorityByRequest.get(request.id);
+          if (!priority) return [];
+
+          return [{
+            ...request,
+            priority,
+            category: categories.get(request.category_id) ?? null,
+            zone: zones.get(request.zone_id) ?? null,
+          }];
+        })
+        .sort((left, right) =>
+          PRIORITY_RANK[right.priority] - PRIORITY_RANK[left.priority] ||
+          Date.parse(right.created_at) - Date.parse(left.created_at),
+        ),
     };
   }
 
@@ -126,13 +160,18 @@ export class RequestsService {
       .select('id, title, description, category_id, zone_id, available_from, available_until, created_at, expires_at')
       .eq('id', requestId)
       .eq('status', 'open')
-      .gt('expires_at', new Date().toISOString())
       .in('category_id', profile.categories.map((category) => category.id))
       .in('zone_id', profile.zones.map((zone) => zone.id))
       .maybeSingle();
 
     if (requestError) this.fail('No se pudo consultar el detalle de la solicitud.');
     if (!request) throw new NotFoundException('No se encontró una solicitud compatible.');
+
+    const priorityByRequest = await this.getCompatiblePriorityMap([requestId]);
+    const priority = priorityByRequest.get(requestId);
+    if (!priority) {
+      throw new NotFoundException('No se encontró una solicitud compatible.');
+    }
 
     const { data: attachments, error: attachmentsError } = await this.supabase.admin
       .from('request_attachments')
@@ -161,10 +200,51 @@ export class RequestsService {
 
     return {
       ...request,
+      priority,
       category: profile.categories.find((category) => category.id === request.category_id) ?? null,
       zone: profile.zones.find((zone) => zone.id === request.zone_id) ?? null,
       attachments: signedAttachments,
     };
+  }
+
+  private async getCompatiblePriorityMap(
+    requestIds: string[],
+  ): Promise<Map<string, RequestPriority>> {
+    if (requestIds.length === 0) {
+      return new Map();
+    }
+
+    const { data, error } = await this.supabase.admin.rpc(
+      'get_request_priorities',
+      {
+        p_request_ids: requestIds,
+        p_as_of: new Date().toISOString(),
+      },
+    );
+
+    if (error) {
+      this.fail('No se pudo calcular la prioridad de las solicitudes.');
+    }
+
+    const priorityByRequest = new Map<string, RequestPriority>();
+    const validPriorities = new Set<RequestPriority>([
+      'normal',
+      'medium',
+      'high',
+      'urgent',
+    ]);
+
+    for (const row of (data ?? []) as RequestPriorityRow[]) {
+      if (row.priority === null) continue;
+
+      if (!validPriorities.has(row.priority)) {
+        this.fail('La API de prioridad devolvió un valor no válido.');
+      }
+
+      priorityByRequest.set(row.request_id, row.priority);
+    }
+
+    return priorityByRequest;
   }
 
   private async getWorkerMatch(workerId: string) {

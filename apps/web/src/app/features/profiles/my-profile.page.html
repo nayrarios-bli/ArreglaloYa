@@ -109,9 +109,15 @@
               </select>
             }
 
-            @if (profile()?.zone; as zone) {
+            @if (homeZoneId) {
               <span class="hint">
-                Zona actual: {{ zone.name }} — {{ zone.city }}
+                Zona actual: {{ currentZoneLabel() }}
+              </span>
+            }
+
+            @if (zoneError()) {
+              <span class="hint error-message" role="alert">
+                {{ zoneError() }}
               </span>
             }
           </div>
