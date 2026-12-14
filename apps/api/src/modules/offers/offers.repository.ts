@@ -25,11 +25,11 @@ export interface CreatedOffer {
   status: string;
   created_at: string;
 }
+
 export interface ClientRequestContext {
   id: string;
   client_id: string;
   status: string;
-  expires_at: string;
 }
 
 export interface RequestOffer {
@@ -142,40 +142,73 @@ export class OffersRepository {
   }
 
   async createOffer(input: {
-    requestId: string;
-    workerId: string;
-    estimatedAmount: number;
-    requiresVisit: boolean;
-    message: string | null;
-  }): Promise<CreatedOffer> {
-    const { data, error } = await this.supabaseService.admin
-      .from('offers')
-      .insert({
-        request_id: input.requestId,
-        worker_id: input.workerId,
-        estimated_amount: input.estimatedAmount,
-        requires_visit: input.requiresVisit,
-        message: input.message,
-      })
-      .select(
-        'id, request_id, worker_id, estimated_amount, requires_visit, message, status, created_at',
-      )
-      .single();
+  requestId: string;
+  workerId: string;
+  estimatedAmount: number;
+  requiresVisit: boolean;
+  message: string | null;
+}): Promise<CreatedOffer> {
+  const { data, error } = await this.supabaseService.admin.rpc(
+    'create_offer_atomically',
+    {
+      p_request_id: input.requestId,
+      p_worker_id: input.workerId,
+      p_estimated_amount: input.estimatedAmount,
+      p_requires_visit: input.requiresVisit,
+      p_message: input.message,
+    },
+  );
 
-    if (error?.code === '23505') {
-      throw new ConflictException(
-        'Ya presentaste una oferta para esta solicitud.',
-      );
-    }
-
-    if (error || !data) {
-      throw new InternalServerErrorException(
-        'No se pudo guardar la oferta.',
-      );
-    }
-
-    return data as CreatedOffer;
+  if (error?.code === '23505') {
+    throw new ConflictException(
+      'Ya presentaste una oferta para esta solicitud.',
+    );
   }
+
+  if (error || !data) {
+    throw new InternalServerErrorException(
+      'No se pudo guardar la oferta.',
+    );
+  }
+
+  const result = data as {
+    error?: string;
+    offer?: CreatedOffer;
+  };
+
+  if (result.error === 'REQUEST_NOT_FOUND') {
+    throw new NotFoundException('La solicitud no existe.');
+  }
+
+  if (result.error === 'REQUEST_EXPIRED') {
+    throw new ConflictException(
+      'La solicitud cumplió su vigencia y ya no acepta ofertas.',
+    );
+  }
+
+  if (
+    result.error === 'REQUEST_NOT_OPEN' ||
+    result.error === 'SELECTED_OFFER_EXISTS'
+  ) {
+    throw new ConflictException(
+      'La solicitud ya no está disponible para recibir ofertas.',
+    );
+  }
+
+  if (result.error === 'REQUEST_NOT_PUBLISHED') {
+    throw new ConflictException(
+      'La solicitud todavía no ha sido publicada.',
+    );
+  }
+
+  if (!result.offer) {
+    throw new InternalServerErrorException(
+      'La base de datos no devolvió la oferta creada.',
+    );
+  }
+
+  return result.offer;
+}
 
   async cancelRequest(
     requestId: string,
@@ -208,7 +241,7 @@ export class OffersRepository {
 ): Promise<ClientRequestContext | null> {
   const { data, error } = await this.supabaseService.admin
     .from('repair_requests')
-    .select('id, client_id, status, expires_at')
+    .select('id, client_id, status')
     .eq('id', requestId)
     .maybeSingle();
 
@@ -416,6 +449,62 @@ async getPublicWorkerProfile(workerId: string) {
     bio: workerProfile.bio,
     specialties,
     serviceZones,
+  };
+}
+async withdrawOfferAtomically(
+  offerId: string,
+  workerId: string,
+): Promise<{
+  offer: RequestOffer;
+  request_status: string;
+  remaining_submitted_offers: number;
+}> {
+  const { data, error } = await this.supabaseService.admin.rpc(
+    'withdraw_offer_atomically',
+    {
+      p_offer_id: offerId,
+      p_worker_id: workerId,
+    },
+  );
+
+  if (error) {
+    const message = error.message ?? '';
+
+    if (message.includes('OFFER_NOT_FOUND')) {
+      throw new NotFoundException('La oferta no existe.');
+    }
+
+    if (message.includes('NOT_OFFER_OWNER')) {
+      throw new ForbiddenException(
+        'No puedes retirar una oferta de otro trabajador.',
+      );
+    }
+
+    if (message.includes('OFFER_NOT_WITHDRAWABLE')) {
+      throw new ConflictException(
+        'Solo puedes retirar ofertas que estén en estado submitted.',
+      );
+    }
+
+    if (message.includes('REQUEST_NOT_FOUND')) {
+      throw new NotFoundException('La solicitud asociada no existe.');
+    }
+
+    throw new InternalServerErrorException(
+      'No se pudo retirar la oferta.',
+    );
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new InternalServerErrorException(
+      'La base de datos no devolvió el resultado del retiro.',
+    );
+  }
+
+  return data as {
+    offer: RequestOffer;
+    request_status: string;
+    remaining_submitted_offers: number;
   };
 }
 }

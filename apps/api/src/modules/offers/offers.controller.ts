@@ -6,6 +6,7 @@ import {
   Post,
   Req,
   UseGuards,
+  Patch,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Roles } from '../auth/decorators/roles.decorator.js';
@@ -32,4 +33,14 @@ export class OffersController {
   ) {
     return this.offersService.createOffer(requestId, request.user.id, input);
   }
+  @Patch(':offerId/withdraw')
+withdrawOffer(
+  @Param('offerId', ParseUUIDPipe) offerId: string,
+  @Req() request: AuthenticatedRequest,
+) {
+  return this.offersService.withdrawOffer(
+    offerId,
+    request.user.id,
+  );
+}
 }

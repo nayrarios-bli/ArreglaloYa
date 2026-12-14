@@ -18,67 +18,52 @@ export class OffersService {
   ) {}
 
   async createOffer(
-    requestId: string,
-    workerId: string,
-    input: CreateOfferDto,
-  ): Promise<CreatedOffer> {
-    this.validateOfferData(input);
+  requestId: string,
+  workerId: string,
+  input: CreateOfferDto,
+): Promise<CreatedOffer> {
+  this.validateOfferData(input);
 
-    const reviewStatus =
-      await this.offersRepository.getWorkerReviewStatus(workerId);
+  const reviewStatus =
+    await this.offersRepository.getWorkerReviewStatus(workerId);
 
-    if (reviewStatus !== 'approved') {
-      throw new ForbiddenException(
-        'El perfil del trabajador debe estar aprobado.',
-      );
-    }
+  if (reviewStatus !== 'approved') {
+    throw new ForbiddenException(
+      'El perfil del trabajador debe estar aprobado.',
+    );
+  }
 
-    const request = await this.offersRepository.getRequest(requestId);
+  const request = await this.offersRepository.getRequest(requestId);
 
-    if (!request) {
-      throw new NotFoundException('La solicitud no existe.');
-    }
+  if (!request) {
+    throw new NotFoundException('La solicitud no existe.');
+  }
 
-    if (
-      request.status !== 'open' ||
-      new Date(request.expires_at).getTime() <= Date.now()
-    ) {
-      throw new ConflictException(
-        'La solicitud ya no está vigente para recibir ofertas.',
-      );
-    }
-
-    if (await this.offersRepository.hasSelectedOffer(requestId)) {
-      throw new ConflictException(
-        'La solicitud ya tiene una oferta seleccionada.',
-      );
-    }
-
-    const categoryMatches =
-      await this.offersRepository.workerHasCategory(
-        workerId,
-        request.category_id,
-      );
-
-    const zoneMatches = await this.offersRepository.workerHasZone(
+  const categoryMatches =
+    await this.offersRepository.workerHasCategory(
       workerId,
-      request.zone_id,
+      request.category_id,
     );
 
-    if (!categoryMatches || !zoneMatches) {
-      throw new ForbiddenException(
-        'La solicitud no es compatible con tu perfil.',
-      );
-    }
+  const zoneMatches = await this.offersRepository.workerHasZone(
+    workerId,
+    request.zone_id,
+  );
 
-    return this.offersRepository.createOffer({
-      requestId,
-      workerId,
-      estimatedAmount: input.estimatedAmount,
-      requiresVisit: input.requiresVisit,
-      message: input.message?.trim() || null,
-    });
+  if (!categoryMatches || !zoneMatches) {
+    throw new ForbiddenException(
+      'La solicitud no es compatible con tu perfil.',
+    );
   }
+
+  return this.offersRepository.createOffer({
+    requestId,
+    workerId,
+    estimatedAmount: input.estimatedAmount,
+    requiresVisit: input.requiresVisit,
+    message: input.message?.trim() || null,
+  });
+}
 
   private validateOfferData(input: CreateOfferDto): void {
     if (
@@ -156,21 +141,13 @@ async selectOfferForClient(
     );
   }
 
-  if (
-    request.status !== 'open' ||
-    new Date(request.expires_at).getTime() <= Date.now()
-  ) {
-    throw new ConflictException(
-      'La solicitud ya no está vigente para seleccionar una oferta.',
-    );
-  }
-
   return this.offersRepository.selectOfferAtomically({
     requestId,
     offerId,
     clientId,
   });
 }
+
 async getPublicWorkerProfileForOffer(
   requestId: string,
   offerId: string,
@@ -205,4 +182,12 @@ async getPublicWorkerProfileForOffer(
     offer.worker_id,
   );
 }
+
+async withdrawOffer(offerId: string, workerId: string) {
+  return this.offersRepository.withdrawOfferAtomically(
+    offerId,
+    workerId,
+  );
+}
+
 }
