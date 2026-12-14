@@ -89,3 +89,9 @@ button:hover {
   border-radius: 8px;
   background: #f2f4f7;
 }
+
+@media (max-width: 600px) {
+  .offer-card { width: min(100% - 1.25rem, 620px); margin: 1rem auto; padding: 1rem; }
+  button { min-height: 44px; }
+  .radio-option { align-items: flex-start; }
+}

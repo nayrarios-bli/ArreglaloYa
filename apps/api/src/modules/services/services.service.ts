@@ -88,6 +88,12 @@ export class ServicesService {
       });
       if (error?.code === 'P0002') throw new NotFoundException('No se encontró el servicio.');
       if (error?.code === '22023') throw new ConflictException('El servicio ya no permite finalizar.');
+      if (error?.code === '55000' && error.message?.includes('service_payment_required')) {
+        throw new ConflictException('Antes de cerrar, el cliente debe confirmar el pago del importe acordado.');
+      }
+      if (error?.code === '55000' && error.message?.includes('price_change_pending')) {
+        throw new ConflictException('Resuelve el aumento de cotización pendiente antes de cerrar el servicio.');
+      }
       if (error) throw new InternalServerErrorException('No se pudo finalizar el servicio.');
       if (!data?.id) {
         throw new BadRequestException('El código no es válido, venció o agotó sus intentos.');
@@ -142,7 +148,16 @@ export class ServicesService {
       p_code_digest: this.digestCompletionCode(serviceId, code),
     });
     if (error?.code === 'P0002') throw new NotFoundException('No se encontró el servicio.');
+    if (error?.code === '22023' && error.message?.includes('final_quote_required')) {
+      throw new ConflictException('El cliente debe aceptar la cotización definitiva antes de generar el código.');
+    }
     if (error?.code === '22023') throw new ConflictException('El servicio debe estar en curso y tener el precio final acordado.');
+    if (error?.code === '55000' && error.message?.includes('service_payment_required')) {
+      throw new ConflictException('Primero registra el pago simulado para habilitar el código de cierre.');
+    }
+    if (error?.code === '55000' && error.message?.includes('price_change_pending')) {
+      throw new ConflictException('Resuelve el aumento de cotización pendiente antes de generar el código.');
+    }
     if (error || !data) throw new InternalServerErrorException('No se pudo generar el código.');
     return { code, expiresAt: data };
   }

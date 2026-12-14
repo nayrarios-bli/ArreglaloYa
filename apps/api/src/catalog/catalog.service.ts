@@ -48,7 +48,7 @@ export class CatalogService {
       );
     }
 
-    return data ?? [];
+    return (data ?? []).filter((zone) => !this.isPlaceholderZone(zone.name));
   }
 
   async findAllCategoriesForAdmin() {
@@ -70,7 +70,7 @@ export class CatalogService {
 
     if (error) this.throwDatabaseError(error.code);
 
-    return data ?? [];
+    return (data ?? []).filter((zone) => !this.isPlaceholderZone(zone.name));
   }
 
   async createCategory(dto: CreateCategoryDto) {
@@ -91,6 +91,7 @@ export class CatalogService {
   }
 
   async createZone(dto: CreateServiceZoneDto) {
+    this.ensureSpecificZoneName(dto.name);
     await this.ensureUniqueName('service_zones', dto.name);
 
     const values: { name: string; city?: string } = { name: dto.name };
@@ -140,6 +141,7 @@ export class CatalogService {
     const values: { name?: string; city?: string } = {};
 
     if (dto.name !== undefined) {
+      this.ensureSpecificZoneName(dto.name);
       await this.ensureUniqueName('service_zones', dto.name, id);
       values.name = dto.name;
     }
@@ -186,6 +188,16 @@ export class CatalogService {
 
   private normalizeName(name: string): string {
     return name.trim().toLocaleLowerCase();
+  }
+
+  private isPlaceholderZone(name: string): boolean {
+    return ['sin definir', 'por definir'].includes(this.normalizeName(name));
+  }
+
+  private ensureSpecificZoneName(name: string): void {
+    if (this.isPlaceholderZone(name)) {
+      throw new BadRequestException('Ingresa el nombre de una zona específica.');
+    }
   }
 
   private ensureUpdateHasFields(values: object): void {

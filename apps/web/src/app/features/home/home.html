@@ -10,6 +10,32 @@
     <a href="#trabajadores">Para trabajadores</a>
   </nav>
 
+  <details #mobileNav class="mobile-nav">
+    <summary aria-label="Abrir navegación"><span>Menú</span><span aria-hidden="true">☰</span></summary>
+    <div class="mobile-nav-panel">
+      <nav aria-label="Navegación principal móvil">
+        <a href="#servicios" (click)="mobileNav.open = false">Servicios</a>
+        <a href="#proceso" (click)="mobileNav.open = false">Cómo funciona</a>
+        <a href="#trabajadores" (click)="mobileNav.open = false">Para trabajadores</a>
+      </nav>
+      @if (user(); as account) {
+        <div class="mobile-account-actions">
+          <p>{{ account.fullName }}</p>
+          @if (account.role === 'client') {
+            <a routerLink="/solicitudes/nueva" [queryParams]="{ returnUrl: '/' }" (click)="mobileNav.open = false">Publicar solicitud</a>
+          }
+          <a [routerLink]="dashboardLink()" (click)="mobileNav.open = false">Mi panel</a>
+          <button type="button" (click)="mobileNav.open = false; logout()">Cerrar sesión</button>
+        </div>
+      } @else {
+        <div class="mobile-account-actions">
+          <a routerLink="/login" (click)="mobileNav.open = false">Iniciar sesión</a>
+          <a routerLink="/registro" (click)="mobileNav.open = false">Crear cuenta</a>
+        </div>
+      }
+    </div>
+  </details>
+
   <div class="header-actions">
     @if (user(); as account) {
       <details class="account-menu">
@@ -45,7 +71,7 @@
       <div class="hero-actions">
         <a class="button button-primary" href="#servicios">Explorar servicios <span aria-hidden="true">↘</span></a>
         @if (!user() || user()?.role === 'client') {
-          <a class="text-link" routerLink="/solicitudes/nueva">Publicar una solicitud <span aria-hidden="true">↗</span></a>
+          <a class="text-link" routerLink="/solicitudes/nueva" [queryParams]="{ returnUrl: '/' }">Publicar una solicitud <span aria-hidden="true">↗</span></a>
         }
       </div>
       <div class="hero-meta">

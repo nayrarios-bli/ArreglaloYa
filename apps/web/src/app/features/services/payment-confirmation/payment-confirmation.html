@@ -1,125 +1,201 @@
-<section class="pay-page">
-  <div class="pay-card">
+<main class="pay-page">
+  <section class="pay-card" aria-labelledby="payment-title">
     <a class="pay-back" routerLink="/servicios">← Volver a Mis servicios</a>
     <header class="pay-header">
-      <p class="eyebrow">CIERRE DEL SERVICIO</p>
-      <h1>Confirmación de pago</h1>
-      <p>
-        Registra lo que tú declaras sobre el pago. La plataforma no procesa ni
-        verifica pagos reales.
-      </p>
+      <p class="eyebrow">PAGO Y CIERRE DEL SERVICIO</p>
+      <h1 id="payment-title">Confirmar pago</h1>
+      <p>El importe se toma del precio vigente del servicio, incluidos los aumentos que el cliente haya aprobado.</p>
     </header>
 
+    <aside class="demo-banner" role="note">
+      <strong>Entorno de demostración</strong>
+      <span>El QR abre ArreglaloYa y registra un pago simulado. No mueve dinero ni verifica una operación bancaria.</span>
+    </aside>
+
     @if (loading()) {
-      <p class="state-message">Cargando tus servicios…</p>
+      <p class="state-message" role="status">Cargando tus servicios…</p>
     } @else if (loadError()) {
       <p class="alert alert-error" role="alert">{{ loadError() }}</p>
     } @else if (services().length === 0) {
       <div class="empty">
         <p class="state-message">Aún no tienes servicios con precio acordado.</p>
-        <p class="note">Cuando acuerdes un precio con la otra parte, aparecerá aquí.</p>
+        <p class="note">Cuando haya un servicio en curso o finalizado, aparecerá aquí.</p>
       </div>
     } @else {
-      <div class="service-list">
-        @for (s of services(); track s.id) {
+      <div class="list-toolbar">
+        <h2>Servicios</h2>
+        <button type="button" class="refresh-button" [disabled]="loading()" (click)="load()">Actualizar</button>
+      </div>
+
+      <div class="service-list" aria-label="Selecciona un servicio">
+        @for (serviceItem of services(); track serviceItem.id) {
           <button
             type="button"
             class="service-item"
-            [class.selected]="s.id === selectedId()"
-            (click)="select(s)"
+            [class.selected]="serviceItem.id === selectedId()"
+            [attr.aria-pressed]="serviceItem.id === selectedId()"
+            (click)="select(serviceItem)"
           >
-            <span>{{ s.title }}</span>
-            <span>{{ formatAmount(s.final_amount) }}</span>
+            <span class="service-item-copy">
+              <strong>{{ serviceItem.title }}</strong>
+              <span>{{ serviceItem.status === 'in_progress' ? 'En curso' : 'Finalizado' }}</span>
+            </span>
+            <span class="service-item-amount">{{ formatAmount(serviceItem.final_amount) }}</span>
           </button>
         }
       </div>
 
       @if (selected(); as service) {
         <div class="summary">
-          <p class="label">Precio acordado</p>
+          <p class="label">Importe vigente acordado</p>
           <p class="price">{{ formatAmount(service.final_amount) }}</p>
         </div>
 
-        <div class="declarations">
-          <div class="declaration">
-            <h3>Tu declaración</h3>
-            @if (service.myConfirmation; as mine) {
-              <p class="amount">{{ formatAmount(mine.declared_amount) }}</p>
-              <p class="muted">{{ methodLabel(mine.method) }}</p>
-            } @else {
-              <p class="muted">Aún no declaraste.</p>
-            }
-          </div>
-          <div class="declaration">
-            <h3>La otra parte</h3>
-            @if (service.otherConfirmation; as other) {
-              <p class="amount">{{ formatAmount(other.declared_amount) }}</p>
-              <p class="muted">{{ methodLabel(other.method) }}</p>
-            } @else {
-              <p class="muted">Aún no declaró.</p>
-            }
-          </div>
-        </div>
+        @if (service.hasPendingPriceChange) {
+          <p class="alert alert-warning" role="status">
+            Hay un aumento de cotización pendiente. El cobro se habilitará cuando el cliente lo acepte o rechace.
+          </p>
+        } @else if (service.status === 'in_progress') {
+          <section class="payment-step" aria-labelledby="payment-step-title">
+            <h2 id="payment-step-title">1. Registrar el pago</h2>
 
-        <p [class]="'status status-' + stateInfo[service.paymentState].tone">
-          {{ stateInfo[service.paymentState].text }}
-        </p>
+            @if (service.paymentIntent; as intent) {
+              @if (intent.status === 'pending') {
+                <div class="intent-summary">
+                  <span class="intent-status">Cobro pendiente</span>
+                  <strong>{{ formatAmount(intent.amount) }}</strong>
+                  <span>{{ methodLabel(intent.method) }}</span>
+                </div>
 
-        <form (submit)="onSubmit($event)">
-          <div class="field">
-            <label for="amount">Monto que declaras (Bs)</label>
-            <input
-              #amountInput
-              id="amount"
-              type="number"
-              min="0"
-              step="0.01"
-              inputmode="decimal"
-              placeholder="0.00"
-              [value]="amountText()"
-              (input)="amountText.set(amountInput.value)"
-            />
-          </div>
+                @if (intent.method === 'qr') {
+                  @if (qrDataUrl()) {
+                    <figure class="qr-figure">
+                      <img class="payment-qr" [src]="qrDataUrl()" alt="Código QR para abrir la confirmación simulada del pago" />
+                      <figcaption>Escanea con la cámara del cliente para abrir ArreglaloYa.</figcaption>
+                    </figure>
+                  } @else if (qrError()) {
+                    <p class="alert alert-error" role="alert">{{ qrError() }}</p>
+                  } @else {
+                    <p class="state-message" role="status">Preparando QR…</p>
+                  }
+                  @if (paymentLink()) {
+                    <a class="payment-link" [href]="paymentLink()" target="_blank" rel="noopener noreferrer">Abrir confirmación en este dispositivo</a>
+                  }
+                } @else {
+                  <p class="instruction">El cliente confirma en su cuenta cuando haya entregado y recibido el efectivo.</p>
+                }
 
-          <div class="field">
-            <label for="method">Método de pago</label>
-            <select
-              #methodSelect
-              id="method"
-              (change)="method.set($any(methodSelect.value))"
-            >
-              @for (m of methods; track m.value) {
-                <option [value]="m.value" [selected]="m.value === method()">
-                  {{ m.label }}
-                </option>
+                @if (!isWorker) {
+                  <button type="button" class="submit-button" [disabled]="saving()" (click)="confirmSimulatedPayment()">
+                    {{ saving() ? 'Registrando…' : 'Confirmar pago simulado' }}
+                  </button>
+                } @else {
+                  <p class="note">Cuando el cliente confirme desde su cuenta, pulsa “Actualizar” para ver el cambio.</p>
+                }
+              } @else if (intent.status === 'paid') {
+                <div class="paid-banner" role="status">
+                  <strong>Pago simulado confirmado</strong>
+                  <span>{{ formatAmount(intent.amount) }} · {{ methodLabel(intent.method) }}</span>
+                  @if (intent.paid_at) { <time [attr.datetime]="intent.paid_at">{{ formatDate(intent.paid_at) }}</time> }
+                </div>
+                <p class="note">El sistema registra la confirmación del cliente; no verifica una transacción real.</p>
+
+                @if (!isWorker) {
+                  <div class="next-step">
+                    <h3>2. Autorizar el cierre</h3>
+                    <p>Genera el código y compártelo con el trabajador cuando el trabajo esté terminado.</p>
+                    @if (completionCode(); as issued) {
+                      @if (issued.serviceId === service.id) {
+                        <p class="issued-code" role="status"><strong>{{ issued.code }}</strong><span>Vence {{ formatDate(issued.expiresAt) }}</span></p>
+                      }
+                    }
+                    <button type="button" class="submit-button" [disabled]="saving()" (click)="issueCompletionCode()">
+                      {{ saving() ? 'Generando…' : completionCode()?.serviceId === service.id ? 'Generar otro código' : 'Generar código de cierre' }}
+                    </button>
+                  </div>
+                } @else {
+                  <div class="next-step">
+                    <h3>2. Finalizar el servicio</h3>
+                    <p>Solicita al cliente el código de seis dígitos y regístralo para cerrar el servicio.</p>
+                    <a class="submit-button link-button" [routerLink]="['/trabajador/servicios', service.id, 'estado']" [queryParams]="{ returnUrl: '/servicios/pagos?servicio=' + service.id }">Ingresar código de cierre</a>
+                  </div>
+                }
+              } @else {
+                <p class="alert alert-warning" role="status">Este cobro se anuló porque cambió el importe. Prepara uno nuevo.</p>
+                @if (isWorker) {
+                  <button type="button" class="submit-button" [disabled]="saving()" (click)="preparePayment()">Preparar cobro actualizado</button>
+                }
               }
-            </select>
-          </div>
-
-          @if (saveError()) {
-            <p class="alert alert-error" role="alert">{{ saveError() }}</p>
-          }
-          @if (saveSuccess()) {
-            <p class="alert alert-ok">{{ saveSuccess() }}</p>
-          }
-
-          <button type="submit" class="submit-button" [disabled]="saving()">
-            @if (saving()) {
-              Guardando…
-            } @else if (service.myConfirmation) {
-              Actualizar mi declaración
+            } @else if (isFree(service.final_amount)) {
+              <p class="instruction">Este servicio no tiene importe pendiente. El cliente puede generar directamente el código de cierre.</p>
+              @if (!isWorker) {
+                <button type="button" class="submit-button" [disabled]="saving()" (click)="issueCompletionCode()">Generar código de cierre</button>
+              } @else {
+                <a class="submit-button link-button" [routerLink]="['/trabajador/servicios', service.id, 'estado']" [queryParams]="{ returnUrl: '/servicios/pagos?servicio=' + service.id }">Ingresar código de cierre</a>
+              }
+            } @else if (isWorker) {
+              <label class="field-label" for="payment-method">Método de pago</label>
+              <select id="payment-method" class="method-select" [value]="method()" (change)="method.set($any($event.target).value)">
+                @for (item of methods; track item.value) {
+                  <option [value]="item.value">{{ item.label }}</option>
+                }
+              </select>
+              <button type="button" class="submit-button" [disabled]="saving()" (click)="preparePayment()">
+                {{ saving() ? 'Preparando…' : method() === 'qr' ? 'Generar QR de pago' : 'Preparar confirmación en efectivo' }}
+              </button>
+              <p class="note">El monto se obtiene del servicio y no se puede editar desde esta pantalla.</p>
             } @else {
-              Guardar mi declaración
+              <p class="instruction">El trabajador todavía no preparó el cobro. Cuando lo haga, aquí aparecerá el QR o la confirmación de efectivo.</p>
             }
-          </button>
-        </form>
+          </section>
+        } @else if (service.paymentIntent?.status === 'paid') {
+          <div class="paid-banner" role="status">
+            <strong>Pago simulado registrado</strong>
+            <span>{{ formatAmount(service.paymentIntent.amount) }} · {{ methodLabel(service.paymentIntent.method) }}</span>
+          </div>
+          <p class="note">Este servicio se cerró con el flujo de pago simulado. Puedes revisar la calificación en Mis servicios.</p>
+        } @else {
+          <section class="legacy-payment" aria-labelledby="legacy-payment-title">
+            <h2 id="legacy-payment-title">Declaración de pago registrada</h2>
+            <p class="note">Este servicio se finalizó antes de habilitar el flujo QR simulado. Se conserva la confirmación anterior.</p>
+            <div class="declarations">
+              <div class="declaration">
+                <h3>Tu declaración</h3>
+                @if (service.myConfirmation; as mine) {
+                  <p class="amount">{{ formatAmount(mine.declared_amount) }}</p>
+                  <p class="muted">{{ methodLabel(mine.method) }}</p>
+                } @else { <p class="muted">Aún no declaraste.</p> }
+              </div>
+              <div class="declaration">
+                <h3>La otra parte</h3>
+                @if (service.otherConfirmation; as other) {
+                  <p class="amount">{{ formatAmount(other.declared_amount) }}</p>
+                  <p class="muted">{{ methodLabel(other.method) }}</p>
+                } @else { <p class="muted">Aún no declaró.</p> }
+              </div>
+            </div>
+            <p [class]="'status status-' + stateInfo[service.paymentState].tone">{{ stateInfo[service.paymentState].text }}</p>
+            <form (submit)="onSubmit($event)">
+              <label class="field-label" for="amount">Monto que declaras (Bs)</label>
+              <input id="amount" class="method-select" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
+                [value]="amountText()" (input)="amountText.set($any($event.target).value)" />
+              <label class="field-label" for="legacy-method">Método de pago</label>
+              <select id="legacy-method" class="method-select" [value]="method()" (change)="method.set($any($event.target).value)">
+                @for (item of methods; track item.value) { <option [value]="item.value">{{ item.label }}</option> }
+              </select>
+              @if (saveError()) { <p class="alert alert-error" role="alert">{{ saveError() }}</p> }
+              @if (saveSuccess()) { <p class="alert alert-ok" role="status">{{ saveSuccess() }}</p> }
+              <button type="submit" class="submit-button" [disabled]="saving()">
+                {{ saving() ? 'Guardando…' : service.myConfirmation ? 'Actualizar mi declaración' : 'Guardar mi declaración' }}
+              </button>
+            </form>
+            <p class="note">Que las declaraciones coincidan no significa que la plataforma haya verificado el pago.</p>
+          </section>
+        }
 
-        <p class="note">
-          Que las declaraciones coincidan no significa que el pago esté verificado.
-        </p>
-      } @else {
-        <p class="state-message">Elige un servicio para ver o registrar tu declaración.</p>
+        @if (saveError()) { <p class="alert alert-error" role="alert">{{ saveError() }}</p> }
+        @if (saveSuccess()) { <p class="alert alert-ok" role="status">{{ saveSuccess() }}</p> }
       }
     }
-  </div>
-</section>
+  </section>
+</main>

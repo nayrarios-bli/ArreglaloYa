@@ -45,3 +45,9 @@ p {
 .profile-button:hover {
   background: var(--ay-accent-hover);
 }
+
+@media (max-width: 520px) {
+  .page { padding: 16px; }
+  .card { padding: 26px 18px; }
+  .profile-button { width: 100%; box-sizing: border-box; min-height: 44px; }
+}

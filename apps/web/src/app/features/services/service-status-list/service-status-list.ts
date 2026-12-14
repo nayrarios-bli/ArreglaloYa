@@ -23,6 +23,8 @@ const EVENT_LABELS: Record<string, string> = {
   final_quote_submitted: 'Precio definitivo propuesto',
   final_quote_accepted: 'Precio definitivo aceptado',
   final_quote_rejected: 'Precio definitivo rechazado',
+  payment_intent_created: 'Cobro preparado',
+  simulated_payment_confirmed: 'Pago simulado confirmado',
   in_progress: 'Servicio iniciado',
   completed: 'Servicio finalizado',
   cancelled: 'Servicio cancelado',
@@ -70,7 +72,6 @@ export class ServiceStatusList implements OnInit {
   openId = signal<string | null>(null);
   readonly actionError = signal('');
   readonly busy = signal(false);
-  readonly code = signal<{ serviceId: string; code: string; expiresAt: string } | null>(null);
 
   ngOnInit(): void {
     const token = this.auth.getAccessToken();
@@ -82,7 +83,6 @@ export class ServiceStatusList implements OnInit {
   }
 
   refreshApprovedPrice(): void {
-    this.code.set(null);
     this.ngOnInit();
   }
 
@@ -94,18 +94,6 @@ export class ServiceStatusList implements OnInit {
 
   private headers() {
     return { Authorization: `Bearer ${this.auth.getAccessToken() ?? ''}` };
-  }
-
-  issueCode(id: string) {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.actionError.set('');
-    this.http.post<{ code: string; expiresAt: string }>(
-      `${API_URL}/services/${id}/completion-code`, {}, { headers: this.headers() },
-    ).subscribe({
-      next: (result) => { this.code.set({ serviceId: id, ...result }); this.busy.set(false); },
-      error: (error: HttpErrorResponse) => this.showActionError(error),
-    });
   }
 
   cancelService(id: string) {

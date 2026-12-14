@@ -18,6 +18,8 @@
 /* BARRA SUPERIOR */
 
 .topbar {
+  position: relative;
+  z-index: 10;
   min-height: 76px;
   padding: 0 6%;
   display: flex;
@@ -736,21 +738,17 @@ tbody tr:hover {
 
 @media (max-width: 560px) {
   .topbar {
-    padding: 14px 4%;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 13px;
-  }
-
-  .user-area {
-    width: 100%;
-    justify-content: space-between;
+    min-height: 66px;
+    padding: 10px 4%;
+    align-items: center;
+    flex-direction: row;
     gap: 10px;
   }
 
-  .user-label {
-    font-size: 11px;
-  }
+  .brand { gap: 8px; font-size: 17px; }
+  .brand-icon { width: 34px; height: 34px; }
+  .user-area { display: none; }
+  .content { padding-top: 25px; }
 
   .page-heading {
     align-items: stretch;

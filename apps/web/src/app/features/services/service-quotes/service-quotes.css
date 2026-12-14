@@ -39,3 +39,9 @@ button.primary { background: #1f654d; color: white; }
 button:enabled { cursor: pointer; }
 button:disabled { opacity: .6; }
 [role='alert'] { color: #a42222; }
+@media (max-width: 520px) {
+  .quote-item { align-items: flex-start; flex-direction: column; overflow-wrap: anywhere; }
+  .actions { display: grid; grid-template-columns: 1fr; }
+  .actions button, form button { width: 100%; min-height: 44px; }
+  input, textarea { box-sizing: border-box; width: 100%; min-width: 0; }
+}

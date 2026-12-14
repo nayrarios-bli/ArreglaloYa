@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service.js';
 import type { AppRole } from '../modules/auth/decorators/roles.decorator.js';
@@ -18,6 +20,18 @@ export interface PaymentConfirmation {
   declared_amount: number | string;
   method: PaymentMethod;
   confirmed_at: string;
+}
+
+export interface ServicePaymentIntent {
+  id: string;
+  service_id: string;
+  amount: number | string;
+  method: PaymentMethod;
+  status: 'pending' | 'paid' | 'cancelled';
+  initiated_by: string;
+  confirmed_by: string | null;
+  created_at: string;
+  paid_at: string | null;
 }
 
 interface PaymentInput {
@@ -38,7 +52,7 @@ export class PaymentsService {
       .from('services')
       .select('id, request_id, status, final_amount')
       .eq(participantColumn, userId)
-      .eq('status', 'completed')
+      .in('status', ['in_progress', 'completed'])
       .not('final_amount', 'is', null)
       .order('created_at', { ascending: false });
 
@@ -47,19 +61,36 @@ export class PaymentsService {
 
     const serviceIds = services.map((service) => service.id);
     const requestIds = services.map((service) => service.request_id);
-    const [confirmationsResult, requestsResult] = await Promise.all([
+    const [confirmationsResult, requestsResult, intentsResult, pendingChangesResult] = await Promise.all([
       this.supabase.admin
         .from('payment_confirmations')
         .select('service_id, confirmed_by, declared_amount, method, confirmed_at')
         .in('service_id', serviceIds),
       // Título de la solicitud, para que el usuario reconozca cada servicio.
       this.supabase.admin.from('repair_requests').select('id, title').in('id', requestIds),
+      this.supabase.admin
+        .from('service_payment_intents')
+        .select('id, service_id, amount, method, status, initiated_by, confirmed_by, created_at, paid_at')
+        .in('service_id', serviceIds)
+        .order('created_at', { ascending: false }),
+      this.supabase.admin
+        .from('price_change_requests')
+        .select('service_id')
+        .in('service_id', serviceIds)
+        .eq('status', 'pending'),
     ]);
     const { data: confirmations, error: confirmationsError } = confirmationsResult;
 
     if (confirmationsError) this.fail('No se pudieron consultar las confirmaciones de pago.');
     if (requestsResult.error) this.fail('No se pudieron consultar los títulos de los servicios.');
+    if (intentsResult.error) this.fail('No se pudieron consultar los cobros simulados.');
+    if (pendingChangesResult.error) this.fail('No se pudieron consultar los aumentos pendientes.');
     const titles = new Map((requestsResult.data ?? []).map((request) => [request.id, request.title]));
+    const pendingServiceIds = new Set((pendingChangesResult.data ?? []).map((change) => change.service_id));
+    const latestIntents = new Map<string, ServicePaymentIntent>();
+    for (const intent of (intentsResult.data ?? []) as ServicePaymentIntent[]) {
+      if (!latestIntents.has(intent.service_id)) latestIntents.set(intent.service_id, intent);
+    }
 
     return {
       services: services.map((service) => {
@@ -71,8 +102,54 @@ export class PaymentsService {
           myConfirmation: entries.find((entry) => entry.confirmed_by === userId) ?? null,
           otherConfirmation: entries.find((entry) => entry.confirmed_by !== userId) ?? null,
           paymentState: getPaymentState(entries, userId),
+          paymentIntent: latestIntents.get(service.id) ?? null,
+          hasPendingPriceChange: pendingServiceIds.has(service.id),
         };
       }),
+    };
+  }
+
+  async createIntent(
+    serviceId: string,
+    userId: string,
+    role: AppRole,
+    value: unknown,
+  ) {
+    const participantRole = this.getParticipantRole(role);
+    if (participantRole !== 'worker') {
+      throw new ForbiddenException('Solo el trabajador puede preparar el cobro.');
+    }
+    await this.ensureWorkerApproved(userId, participantRole);
+    const method = parsePaymentMethod(value);
+    const { data, error } = await this.supabase.admin.rpc('create_service_payment_intent', {
+      p_service_id: serviceId,
+      p_worker_id: userId,
+      p_method: method,
+    });
+    if (error) this.handleIntentError(error);
+    if (!data) this.fail('No se pudo preparar el cobro.');
+    return {
+      paymentIntent: data as ServicePaymentIntent,
+      simulated: true,
+      message: 'Cobro preparado. El QR solo abre la confirmación simulada de ArreglaloYa; no inicia una transacción bancaria.',
+    };
+  }
+
+  async confirmSimulatedPayment(paymentId: string, userId: string, role: AppRole) {
+    const participantRole = this.getParticipantRole(role);
+    if (participantRole !== 'client') {
+      throw new ForbiddenException('Solo el cliente puede confirmar el pago simulado.');
+    }
+    const { data, error } = await this.supabase.admin.rpc('confirm_service_payment_simulated', {
+      p_payment_id: paymentId,
+      p_client_id: userId,
+    });
+    if (error) this.handleIntentError(error);
+    if (!data) this.fail('No se pudo registrar el pago simulado.');
+    return {
+      paymentIntent: data as ServicePaymentIntent,
+      simulated: true,
+      message: 'El pago quedó registrado como simulado. La plataforma no verificó una transacción bancaria.',
     };
   }
 
@@ -157,6 +234,40 @@ export class PaymentsService {
   private fail(message: string): never {
     throw new InternalServerErrorException(message);
   }
+
+  private handleIntentError(error: { code?: string; message?: string }): never {
+    const message = error.message ?? '';
+    if (error.code === 'P0002') throw new NotFoundException('No se encontró el servicio o el cobro.');
+    if (error.code === '42501') throw new NotFoundException('No se encontró el servicio o el cobro.');
+    if (error.code === '22023') throw new BadRequestException('El servicio todavía no está listo para este cobro.');
+    if (error.code === '55000') {
+      if (message.includes('price_change_pending')) {
+        throw new ConflictException('Resuelve el aumento de cotización pendiente antes de cobrar.');
+      }
+      if (message.includes('service_already_paid')) {
+        throw new ConflictException('El pago ya está registrado; no se puede cambiar el importe.');
+      }
+      if (message.includes('service_payment_required')) {
+        throw new ConflictException('Primero registra el pago para poder cerrar el servicio.');
+      }
+      if (message.includes('payment_intent_expired')) {
+        throw new ConflictException('Este QR ya no está vigente. Pide al trabajador que prepare otro cobro.');
+      }
+      if (message.includes('payment_amount_changed')) {
+        throw new ConflictException('El importe cambió. Actualiza el cobro antes de continuar.');
+      }
+      if (message.includes('final_quote_required')) {
+        throw new ConflictException('El cliente debe aceptar la cotización definitiva antes del cobro.');
+      }
+      throw new ConflictException('El servicio no permite iniciar este cobro en su estado actual.');
+    }
+    if (['42703', 'PGRST204', 'PGRST202', '42883', '42P01'].includes(error.code ?? '')) {
+      throw new ServiceUnavailableException(
+        'El cobro QR simulado todavía no está habilitado. Aplica la migración 202612130001_simulated_service_qr_payment.sql en Supabase.',
+      );
+    }
+    this.fail('No se pudo procesar el cobro simulado.');
+  }
 }
 
 function parsePayment(value: unknown): PaymentInput {
@@ -182,6 +293,17 @@ function parsePayment(value: unknown): PaymentInput {
   }
 
   return { declaredAmount: amount, method };
+}
+
+function parsePaymentMethod(value: unknown): PaymentMethod {
+  if (!value || typeof value !== 'object') {
+    throw new BadRequestException('Indica el método de pago.');
+  }
+  const method = (value as Record<string, unknown>)['method'];
+  if (method !== 'qr' && method !== 'cash') {
+    throw new BadRequestException('El método de pago debe ser QR o efectivo.');
+  }
+  return method;
 }
 
 function getPaymentState(

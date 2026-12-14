@@ -76,3 +76,10 @@
 .service-action-panel button:active:not(:disabled) { background: #dceade; }
 .service-action-panel button:disabled { opacity: .6; }
 .completion-code { font-variant-numeric: tabular-nums; letter-spacing: .14em; }
+.service-action-panel .details-link { width: fit-content; max-width: 100%; margin-bottom: 0; overflow-wrap: anywhere; }
+.history-status, .history-date { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .history li { flex-direction: column; gap: 3px; }
+  .service-action-panel { justify-items: stretch; }
+  .service-action-panel .details-link { width: 100%; box-sizing: border-box; text-align: center; }
+}

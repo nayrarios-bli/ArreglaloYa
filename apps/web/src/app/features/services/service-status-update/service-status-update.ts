@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { API_URL } from '../../../core/api-url';
 import { AuthService } from '../../../core/auth.service';
 
@@ -18,6 +18,7 @@ export class ServiceStatusUpdate implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private serviceId = '';
   readonly labels: Record<ServiceStatus, string> = { scheduled: 'Programado', in_progress: 'En curso', completed: 'Finalizado', cancelled: 'Cancelado' };
   readonly steps: ServiceStatus[] = ['scheduled', 'in_progress', 'completed'];
@@ -70,7 +71,15 @@ export class ServiceStatusUpdate implements OnInit {
       ? { status, code: this.completionCode().trim() }
       : { status };
     this.http.patch<ServiceState>(`${API_URL}/services/${this.serviceId}/status`, body, { headers }).subscribe({
-      next: (service) => { this.status.set(service.status); this.finishedAt.set(service.completed_at); this.confirmingFinish.set(false); this.saving.set(false); },
+      next: (service) => {
+        this.status.set(service.status);
+        this.finishedAt.set(service.completed_at);
+        this.confirmingFinish.set(false);
+        this.saving.set(false);
+        if (status !== 'completed') {
+          void this.router.navigateByUrl(this.returnUrl());
+        }
+      },
       error: (error: HttpErrorResponse) => { this.error.set(error.error?.message ?? 'No se pudo guardar el nuevo estado.'); this.saving.set(false); },
     });
   }
@@ -79,5 +88,12 @@ export class ServiceStatusUpdate implements OnInit {
     const token = this.auth.getAccessToken();
     if (!token) { this.error.set('Tu sesión expiró. Inicia sesión nuevamente.'); this.loading.set(false); return null; }
     return { Authorization: `Bearer ${token}` };
+  }
+
+  private returnUrl(): string {
+    const requestedUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (requestedUrl === '/servicios') return requestedUrl;
+    if (requestedUrl === `/servicios/pagos?servicio=${this.serviceId}`) return requestedUrl;
+    return '/servicios';
   }
 }
