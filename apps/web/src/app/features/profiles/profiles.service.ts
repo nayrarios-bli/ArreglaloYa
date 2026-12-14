@@ -4,17 +4,19 @@ import { Observable, throwError } from 'rxjs';
 import { API_URL } from '../../core/api-url';
 import { AuthService } from '../../core/auth.service';
 
-export interface ProfileZone {
-  name: string;
-  city: string;
-}
-
 export interface PublicProfile {
   id: string;
   fullName: string;
   role: string;
   bio?: string | null;
-  zone?: ProfileZone | null;
+}
+
+export interface OwnClientProfile {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  role: 'client';
+  homeZoneId: string | null;
 }
 
 export interface PrivateAddress {
@@ -37,6 +39,18 @@ export class ProfilesService {
   getPublicProfile(id: string): Observable<PublicProfile> {
     return this.http.get<PublicProfile>(
       `${API_URL}/profiles/${encodeURIComponent(id)}`,
+    );
+  }
+
+  getMyClientProfile(): Observable<OwnClientProfile> {
+    const headers = this.authHeaders();
+    if (!headers) {
+      return throwError(() => new Error('No hay una sesión activa.'));
+    }
+
+    return this.http.get<OwnClientProfile>(
+      `${API_URL}/client/profile`,
+      { headers },
     );
   }
 
