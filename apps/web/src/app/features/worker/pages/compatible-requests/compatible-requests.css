@@ -367,3 +367,28 @@ a:focus-visible {
     border: 1px solid currentColor;
   }
 }
+
+.publication-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pending-alert {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid #f0c2a9;
+  border-radius: 8px;
+  color: #9a3412;
+  background: #fff1e9;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+@media (max-width: 640px) {
+  .publication-info {
+    align-items: flex-start;
+  }
+}
