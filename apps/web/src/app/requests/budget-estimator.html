@@ -1,0 +1,43 @@
+<details class="calculator">
+  <summary>Estimar presupuesto</summary>
+  <p>Ingresa tu precio base por hora y el tiempo de trabajo. El resultado es orientativo.</p>
+
+  <form [formGroup]="form" (ngSubmit)="calculate()" novalidate>
+    <fieldset [disabled]="calculating()">
+      <label for="budget-hourly-rate">Precio base por hora (Bs)</label>
+      <input id="budget-hourly-rate" inputmode="decimal" maxlength="9"
+        formControlName="hourlyRate" aria-describedby="budget-hourly-hint"
+        [attr.aria-invalid]="form.controls.hourlyRate.touched && form.controls.hourlyRate.invalid" />
+      <small id="budget-hourly-hint">
+        @if (form.controls.hourlyRate.touched && form.controls.hourlyRate.invalid) {
+          Ingresa un precio con hasta dos decimales.
+        } @else {
+          Si todavía no conoces el precio por hora, puedes publicar la solicitud sin estimar.
+        }
+      </small>
+
+      <label for="budget-hours">Horas estimadas</label>
+      <input id="budget-hours" inputmode="decimal" maxlength="7"
+        formControlName="estimatedHours" aria-describedby="budget-hours-hint"
+        [attr.aria-invalid]="form.controls.estimatedHours.touched && form.controls.estimatedHours.invalid" />
+      <small id="budget-hours-hint">
+        @if (form.controls.estimatedHours.touched && form.controls.estimatedHours.invalid) {
+          Ingresa las horas con hasta dos decimales.
+        } @else {
+          Por ejemplo, 1,5 horas.
+        }
+      </small>
+
+      <button type="submit">{{ calculating() ? 'Calculando…' : 'Calcular presupuesto' }}</button>
+    </fieldset>
+  </form>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <div role="status" aria-atomic="true">
+    @if (amount() !== null) {
+      <p class="result">Costo aproximado <strong>{{ amount() | currency:'BOB':'Bs ': '1.2-2' }}</strong></p>
+    }
+  </div>
+</details>
