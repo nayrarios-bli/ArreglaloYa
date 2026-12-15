@@ -8,6 +8,8 @@ alter table public.services
 
 -- Filas existentes conservan descuento 0 (sin cambios retroactivos).
 
+drop function if exists public.select_offer_for_client(uuid, uuid, uuid);
+
 create or replace function public.select_offer_for_client(
   p_request_id uuid,
   p_offer_id uuid,
@@ -147,6 +149,8 @@ revoke all on function public.select_offer_for_client(uuid, uuid, uuid)
 grant execute on function public.select_offer_for_client(uuid, uuid, uuid)
   to service_role;
 
+
+drop function if exists public.decide_final_service_quote(uuid, uuid, uuid, text);
 
 create or replace function public.decide_final_service_quote(
   p_service_id uuid,
