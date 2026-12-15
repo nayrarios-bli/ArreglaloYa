@@ -21,6 +21,12 @@ export class HourlyEstimateDto {
   @Min(0.01)
   @Max(1_000)
   estimatedHours!: number;
+
+  @ValidateIf((_estimate, value) => value !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100_000)
+  materialCost?: number;
 }
 
 export class CreateOfferDto {

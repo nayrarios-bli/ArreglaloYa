@@ -72,10 +72,11 @@ export class OffersService {
         throw new BadRequestException('Elige calcular por hora o ingresar un monto directo.');
       }
 
-      const { hourlyRate, estimatedHours } = input.hourlyEstimate;
+      const { hourlyRate, estimatedHours, materialCost = 0 } = input.hourlyEstimate;
       const rateInCents = Math.round(hourlyRate * 100);
       const hundredthsOfAnHour = Math.round(estimatedHours * 100);
-      return Math.floor((rateInCents * hundredthsOfAnHour + 50) / 100) / 100;
+      const laborInCents = Math.floor((rateInCents * hundredthsOfAnHour + 50) / 100);
+      return (laborInCents + Math.round(materialCost * 100)) / 100;
     }
 
     if (

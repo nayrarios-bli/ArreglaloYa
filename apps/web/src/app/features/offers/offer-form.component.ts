@@ -55,6 +55,11 @@ export class OfferFormComponent {
     pricingMode: new FormControl<'hourly' | 'direct'>('hourly', { nonNullable: true }),
     hourlyRate: amountControl(0.01, 100_000),
     estimatedHours: amountControl(0.01, 1_000),
+    materialCost: new FormControl<number | null>(null, [
+      Validators.min(0),
+      Validators.max(100_000),
+      decimalAmount,
+    ]),
     estimatedAmount: amountControl(0, 9_999_999_999.99, true),
     requiresVisit: new FormControl<boolean | null>(null, [
       Validators.required,
@@ -63,9 +68,9 @@ export class OfferFormComponent {
   });
 
   constructor() {
-    const { pricingMode, hourlyRate, estimatedHours, estimatedAmount } = this.offerForm.controls;
+    const { pricingMode, hourlyRate, estimatedHours, materialCost, estimatedAmount } = this.offerForm.controls;
     pricingMode.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((mode) => {
-      for (const control of [hourlyRate, estimatedHours]) {
+      for (const control of [hourlyRate, estimatedHours, materialCost]) {
         if (mode === 'hourly') control.enable();
         else control.disable();
       }
@@ -74,23 +79,29 @@ export class OfferFormComponent {
     });
   }
 
-  get hourlyTotal(): number | null {
-    const { hourlyRate, estimatedHours } = this.offerForm.controls;
-    if (!hourlyRate.valid || !estimatedHours.valid ||
+  get hourlyBreakdown() {
+    const { hourlyRate, estimatedHours, materialCost } = this.offerForm.controls;
+    if (!hourlyRate.valid || !estimatedHours.valid || !materialCost.valid ||
         hourlyRate.value === null || estimatedHours.value === null) return null;
 
     const rateInCents = Math.round(hourlyRate.value * 100);
     const hundredthsOfAnHour = Math.round(estimatedHours.value * 100);
-    return Math.floor((rateInCents * hundredthsOfAnHour + 50) / 100) / 100;
+    const laborInCents = Math.floor((rateInCents * hundredthsOfAnHour + 50) / 100);
+    const materialsInCents = Math.round((materialCost.value ?? 0) * 100);
+    return {
+      labor: laborInCents / 100,
+      materials: materialsInCents / 100,
+      total: (laborInCents + materialsInCents) / 100,
+    };
   }
 
   private getPricing(): OfferPricing | null {
-    const { pricingMode, estimatedAmount, hourlyRate, estimatedHours } = this.offerForm.getRawValue();
+    const { pricingMode, estimatedAmount, hourlyRate, estimatedHours, materialCost } = this.offerForm.getRawValue();
     if (pricingMode === 'direct') {
       return estimatedAmount === null ? null : { estimatedAmount };
     }
     if (hourlyRate === null || estimatedHours === null) return null;
-    return { hourlyEstimate: { hourlyRate, estimatedHours } };
+    return { hourlyEstimate: { hourlyRate, estimatedHours, materialCost: materialCost ?? 0 } };
   }
 
   submit(): void {

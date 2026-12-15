@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../../core/api-url.js';
 export type OfferPricing =
   | { estimatedAmount: number; hourlyEstimate?: never }
-  | { hourlyEstimate: { hourlyRate: number; estimatedHours: number }; estimatedAmount?: never };
+  | { hourlyEstimate: { hourlyRate: number; estimatedHours: number; materialCost?: number }; estimatedAmount?: never };
 
 type OfferDraft = OfferPricing & { requiresVisit: boolean; message: string };
 

@@ -36,12 +36,26 @@
         }
       </div>
 
+      <div class="field">
+        <label for="materialCost">Costo total de materiales (Bs, opcional)</label>
+        <input id="materialCost" type="number" inputmode="decimal" min="0"
+          max="100000" step="0.01" formControlName="materialCost"
+          aria-describedby="material-cost-hint" />
+        <small id="material-cost-hint">Si no hay materiales, déjalo vacío.</small>
+        @if (offerForm.controls.materialCost.touched && offerForm.controls.materialCost.invalid) {
+          <p class="error">Ingresa entre Bs 0 y Bs 100 000, con hasta dos decimales.</p>
+        }
+      </div>
+
       <div class="preview" role="status">
-        @let total = hourlyTotal;
-        @if (total !== null) {
-          Total estimado: <strong>Bs {{ total | number:'1.2-2' }}</strong>
+        @if (hourlyBreakdown; as breakdown) {
+          <dl class="price-breakdown">
+            <div><dt>Mano de obra</dt><dd>Bs {{ breakdown.labor | number:'1.2-2' }}</dd></div>
+            <div><dt>Materiales</dt><dd>Bs {{ breakdown.materials | number:'1.2-2' }}</dd></div>
+            <div><dt><strong>Total estimado</strong></dt><dd><strong>Bs {{ breakdown.total | number:'1.2-2' }}</strong></dd></div>
+          </dl>
         } @else {
-          Completa el precio por hora y el tiempo para ver el total estimado.
+          Completa los datos de la estimación para ver el total.
         }
       </div>
     } @else {
