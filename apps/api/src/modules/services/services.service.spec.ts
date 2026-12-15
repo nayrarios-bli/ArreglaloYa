@@ -111,6 +111,37 @@ describe('ServicesService.listMine', () => {
     expect(result.find((item) => item.id === 'cancelado')?.contact_phone).toBe(null);
   });
 
+  it('expone los campos de descuento del servicio', async () => {
+    const rows = [
+      {
+        id: 'activo',
+        request_id: 'r1',
+        client_id: CLIENT_ID,
+        worker_id: WORKER_ID,
+        status: 'scheduled',
+        final_amount: 95,
+        discount_percentage: 5,
+        discount_amount: 5,
+        created_at: '2026-12-01T10:00:00Z',
+      },
+    ];
+    const { service } = createService(undefined, {
+      profiles: [
+        { data: { role: 'client' }, error: null },
+        { data: [], error: null },
+      ],
+      services: [{ data: rows, error: null }],
+      repair_requests: [{ data: [], error: null }],
+      service_events: [{ data: [], error: null }],
+    });
+
+    const [item] = await service.listMine(CLIENT_ID);
+
+    expect(item.discount_percentage).toBe(5);
+    expect(item.discount_amount).toBe(5);
+    expect(item.final_amount).toBe(95);
+  });
+
   it('el historial empieza con la creación del servicio y luego sus eventos', async () => {
     const rows = [
       { id: 'activo', request_id: 'r1', client_id: CLIENT_ID, worker_id: WORKER_ID, status: 'scheduled', created_at: '2026-12-01T10:00:00Z' },

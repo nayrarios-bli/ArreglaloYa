@@ -54,6 +54,14 @@
                     <span>{{ formatDate(s.scheduled_start) }} – {{ formatDate(s.scheduled_end) }}</span>
                   </div>
                 }
+                @if (s.discount_amount > 0) {
+                  <div class="discount-summary">
+                    <strong>Descuento primera contratación</strong>
+                    <span>
+                      -{{ s.discount_percentage }}% = -Bs {{ s.discount_amount.toFixed(2) }}
+                    </span>
+                  </div>
+                }
                 @if (s.status !== 'cancelled') {
                   <app-whatsapp-link [phone]="s.contact_phone" [message]="'Hola, te contacto por el servicio: ' + s.title" />
                 }
@@ -81,6 +89,8 @@
                   [isWorker]="isWorker"
                   [active]="s.status === 'scheduled' || s.status === 'in_progress'"
                   [requiresVisit]="s.offer?.requires_visit ?? false"
+                  [discountPercentage]="s.discount_percentage"
+                  [discountAmount]="s.discount_amount"
                   (quoteDecided)="refreshApprovedPrice()"
                 />
                 <app-service-price-changes

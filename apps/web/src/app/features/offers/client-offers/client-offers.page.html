@@ -86,8 +86,19 @@
       Oferta seleccionada. El servicio quedó registrado.
       @if (result.final_amount !== null) {
         Precio acordado: Bs. {{ result.final_amount.toFixed(2) }}.
+        @if (result.discount_amount > 0) {
+          <br />
+          <span class="discount">
+            Descuento 5% por primera contratación: -Bs.
+            {{ result.discount_amount.toFixed(2) }}
+          </span>
+        }
       } @else {
         El precio se confirmará después de la visita.
+      }
+      @if (result.discount_percentage > 0) {
+        <br />
+        <small>(Descuento del {{ result.discount_percentage }}% aplicado al monto estimado.)</small>
       }
     </p>
   }

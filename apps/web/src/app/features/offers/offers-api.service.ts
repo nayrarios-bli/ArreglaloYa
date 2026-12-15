@@ -39,6 +39,8 @@ export interface SelectedOffer {
   service_id: string;
   final_amount: number | null;
   requires_visit: boolean;
+  discount_percentage: number;
+  discount_amount: number;
 }
 
 @Injectable({ providedIn: 'root' })
