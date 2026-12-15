@@ -1,7 +1,7 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { SupabaseService } from '../../database/supabase.service.js';
-import { canShareContact, ServicesService } from './services.service.js';
+import { buildServiceSummary, canShareContact, ServicesService } from './services.service.js';
 import { createSupabaseMock } from './testing/supabase-mock-spec.js';
 
 const SERVICE_ID = '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -133,5 +133,74 @@ describe('ServicesService.listMine', () => {
       { status: 'scheduled', at: '2026-12-01T10:00:00Z' },
       { status: 'schedule_agreed', at: '2026-12-02T10:00:00Z' },
     ]);
+  });
+});
+
+describe('buildServiceSummary', () => {
+  it('incluye servicio, estado, fecha y precio cuando hay datos', () => {
+    const text = buildServiceSummary({
+      title: 'Arreglo de pared',
+      category: 'Albañilería',
+      status: 'completed',
+      scheduledStart: '2026-12-15T14:00:00Z',
+      scheduledEnd: '2026-12-15T16:00:00Z',
+      finalAmount: '150',
+    });
+
+    expect(text).toContain('Servicio: Arreglo de pared (Albañilería)');
+    expect(text).toContain('Estado: Finalizado');
+    expect(text).toContain('Fecha: 15/12/2026, 10:00 - 12:00');
+    expect(text).toContain('Precio: Bs 150.00');
+  });
+
+  it('indica "Por acordar" y "Por definir" cuando falta el horario o el precio', () => {
+    const text = buildServiceSummary({
+      title: 'Cambio de grifo',
+      category: 'Plomería',
+      status: 'scheduled',
+      scheduledStart: null,
+      scheduledEnd: null,
+      finalAmount: null,
+    });
+
+    expect(text).toContain('Estado: Programado');
+    expect(text).toContain('Fecha: Por acordar');
+    expect(text).toContain('Precio: Por definir');
+  });
+});
+
+describe('ServicesService.getSummary', () => {
+  const serviceRow = {
+    id: SERVICE_ID,
+    request_id: 'r1',
+    client_id: CLIENT_ID,
+    worker_id: WORKER_ID,
+    status: 'in_progress',
+    scheduled_start: null,
+    scheduled_end: null,
+    final_amount: 80,
+  };
+
+  it('genera el resumen para un participante del servicio', async () => {
+    const { service } = createService(undefined, {
+      services: [{ data: serviceRow, error: null }],
+      repair_requests: [{ data: { title: 'Cambio de grifo', category_id: 'c1' }, error: null }],
+      categories: [{ data: { name: 'Plomería' }, error: null }],
+    });
+
+    const result = await service.getSummary(SERVICE_ID, WORKER_ID);
+
+    expect(result.text).toContain('Servicio: Cambio de grifo (Plomería)');
+    expect(result.text).toContain('Estado: En curso');
+    expect(result.text).toContain('Precio: Bs 80.00');
+    expect(result.text).not.toContain('70000000');
+  });
+
+  it('no entrega el resumen a quien no participa en el servicio', async () => {
+    const { service } = createService(undefined, {
+      services: [{ data: serviceRow, error: null }],
+    });
+
+    await expect(service.getSummary(SERVICE_ID, 'otro-usuario')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
