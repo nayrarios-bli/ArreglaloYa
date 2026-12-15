@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
@@ -15,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
+import { estimateBudget, EstimateBudgetDto } from './estimate-budget.js';
 import { Roles } from '../modules/auth/decorators/roles.decorator.js';
 import { RolesGuard } from '../modules/auth/guards/roles.guard.js';
 import { SupabaseAuthGuard } from '../modules/auth/guards/supabase-auth.guard.js';
@@ -37,6 +40,13 @@ interface UploadedImage {
 @UseGuards(SupabaseAuthGuard, RolesGuard)
 export class RequestsController {
   constructor(private readonly requests: RequestsService) {}
+
+  @Post('budget-estimate')
+  @HttpCode(HttpStatus.OK)
+  @Roles('client')
+  calculateBudget(@Body() dto: EstimateBudgetDto) {
+    return estimateBudget(dto);
+  }
 
   @Get('mine')
   @Roles('client')
