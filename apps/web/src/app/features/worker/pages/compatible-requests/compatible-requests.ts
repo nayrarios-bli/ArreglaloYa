@@ -14,6 +14,7 @@ import {
   templateUrl: './compatible-requests.html',
   styleUrl: './compatible-requests.css',
 })
+
 export class CompatibleRequests implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly api = inject(CompatibleRequestsApiService);
@@ -23,6 +24,23 @@ export class CompatibleRequests implements OnInit {
   readonly loading = signal(true);
   readonly error = signal('');
 
+  hasExceeded24Hours(request: CompatibleRequest): boolean {
+  if (!request.published_at) {
+    return false;
+  }
+
+  const publishedAt = new Date(request.published_at).getTime();
+
+  if (Number.isNaN(publishedAt)) {
+    return false;
+  }
+
+  const elapsedTime = Date.now() - publishedAt;
+  const twentyFourHours = 24 * 60 * 60 * 1000;
+
+  return elapsedTime > twentyFourHours;
+}
+  
   ngOnInit(): void {
     this.loadRequests();
   }
@@ -55,7 +73,7 @@ export class CompatibleRequests implements OnInit {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'America/La_Paz',
-  }).format(new Date(value));
+  }).format(new Date(value));  
 }
 
   availability(request: CompatibleRequest): string {

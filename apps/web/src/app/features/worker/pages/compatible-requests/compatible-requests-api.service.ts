@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../../../../core/api-url';
 
 export type RequestPriority = 'normal' | 'medium' | 'high' | 'urgent';
-
+//-------------------------------cambio
 export interface CompatibleRequest {
   id: string;
   title: string;
@@ -14,6 +14,7 @@ export interface CompatibleRequest {
   available_from: string | null;
   available_until: string | null;
   created_at: string;
+  published_at: string | null;  //nueva linea
   expires_at: string;
   priority: RequestPriority;
   category: { id: string; name: string } | null;

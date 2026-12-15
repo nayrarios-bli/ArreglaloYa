@@ -101,10 +101,19 @@
                 }
               }
             </div>
+            
+            <div class="publication-info">
+              <span class="published-date">
+                Publicada {{ formatDate(request.published_at ?? request.created_at) }}
+              </span>
 
-            <span class="published-date">
-              Publicada {{ formatDate(request.created_at) }}
-            </span>
+              @if (hasExceeded24Hours(request)) {
+                <span class="pending-alert" role="status">
+                  ⚠ Pendiente hace más de 24 horas
+                </span>
+              }
+            </div>
+
           </div>
           <h2>{{ request.title }}</h2>
           <p class="description-preview">{{ request.description }}</p>

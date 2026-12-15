@@ -101,14 +101,14 @@ export class RequestsService {
     ),
   }));
 }
-
+//-------------------------cambio en .select
   async listCompatible(workerId: string) {
     const profile = await this.getWorkerMatch(workerId);
     if (!profile.profileReady) return { profileReady: false, requests: [] };
 
     const { data, error } = await this.supabase.admin
       .from('repair_requests')
-      .select('id, title, description, category_id, zone_id, available_from, available_until, created_at, expires_at')
+      .select('id, title, description, category_id, zone_id, available_from, available_until, created_at, published_at, expires_at')
       .eq('status', 'open')
       .in('category_id', profile.categories.map((category) => category.id))
       .in('zone_id', profile.zones.map((zone) => zone.id))
@@ -157,7 +157,7 @@ export class RequestsService {
 
     const { data: request, error: requestError } = await this.supabase.admin
       .from('repair_requests')
-      .select('id, title, description, category_id, zone_id, available_from, available_until, created_at, expires_at')
+      .select('id, title, description, category_id, zone_id, available_from, available_until, created_at, published_at, expires_at')
       .eq('id', requestId)
       .eq('status', 'open')
       .in('category_id', profile.categories.map((category) => category.id))
