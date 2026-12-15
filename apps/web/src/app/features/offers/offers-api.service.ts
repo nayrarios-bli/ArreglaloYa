@@ -24,6 +24,8 @@ export interface RequestOffer {
   request_id: string;
   worker_id: string;
   estimated_amount: number | null;
+  labor_amount?: number | null;
+  material_amount?: number | null;
   requires_visit: boolean;
   message: string | null;
   status: string;

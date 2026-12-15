@@ -15,14 +15,25 @@
       <article class="offer-card">
         <h2>Oferta de trabajador</h2>
 
-        <p>
-          <strong>Monto estimado:</strong>
-          @if (offer.estimated_amount !== null) {
-            Bs. {{ offer.estimated_amount.toFixed(2) }}
-          } @else {
-            Se confirmará después de la visita
+        <dl class="offer-pricing" aria-label="Detalle del precio">
+          @if (offer.labor_amount != null && offer.material_amount != null) {
+            <div><dt>Mano de obra</dt><dd>Bs {{ offer.labor_amount | number:'1.2-2' }}</dd></div>
+            <div><dt>Materiales</dt><dd>Bs {{ offer.material_amount | number:'1.2-2' }}</dd></div>
           }
-        </p>
+          <div>
+            <dt><strong>Total estimado</strong></dt>
+            <dd>
+              @if (offer.estimated_amount !== null) {
+                <strong>Bs {{ offer.estimated_amount | number:'1.2-2' }}</strong>
+              } @else {
+                Se confirmará después de la visita
+              }
+            </dd>
+          </div>
+        </dl>
+        @if (offer.estimated_amount !== null && (offer.labor_amount == null || offer.material_amount == null)) {
+          <p class="profile-note">Esta oferta se presentó como un monto único.</p>
+        }
 
         <p>
           <strong>Visita previa:</strong>

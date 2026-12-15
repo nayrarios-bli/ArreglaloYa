@@ -20,6 +20,8 @@ export interface CreatedOffer {
   request_id: string;
   worker_id: string;
   estimated_amount: number;
+  labor_amount?: number | null;
+  material_amount?: number | null;
   requires_visit: boolean;
   message: string | null;
   status: string;
@@ -37,6 +39,8 @@ export interface RequestOffer {
   request_id: string;
   worker_id: string;
   estimated_amount: number;
+  labor_amount?: number | null;
+  material_amount?: number | null;
   requires_visit: boolean;
   message: string | null;
   status: string;
@@ -145,17 +149,22 @@ export class OffersRepository {
   requestId: string;
   workerId: string;
   estimatedAmount: number;
+  breakdown?: { laborAmount: number; materialAmount: number };
   requiresVisit: boolean;
   message: string | null;
 }): Promise<CreatedOffer> {
   const { data, error } = await this.supabaseService.admin.rpc(
-    'create_offer_atomically',
+    input.breakdown ? 'create_offer_with_breakdown' : 'create_offer_atomically',
     {
       p_request_id: input.requestId,
       p_worker_id: input.workerId,
       p_estimated_amount: input.estimatedAmount,
       p_requires_visit: input.requiresVisit,
       p_message: input.message,
+      ...(input.breakdown && {
+        p_labor_amount: input.breakdown.laborAmount,
+        p_material_amount: input.breakdown.materialAmount,
+      }),
     },
   );
 
@@ -260,7 +269,7 @@ async listOffersForRequest(
   const { data, error } = await this.supabaseService.admin
     .from('offers')
     .select(
-      'id, request_id, worker_id, estimated_amount, requires_visit, message, status, created_at',
+      'id, request_id, worker_id, estimated_amount, labor_amount, material_amount, requires_visit, message, status, created_at',
     )
     .eq('request_id', requestId)
     .eq('status', 'submitted')

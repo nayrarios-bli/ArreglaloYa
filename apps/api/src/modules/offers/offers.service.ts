@@ -22,7 +22,7 @@ export class OffersService {
   workerId: string,
   input: CreateOfferDto,
 ): Promise<CreatedOffer> {
-  const estimatedAmount = this.resolveEstimatedAmount(input);
+  const pricing = this.resolvePricing(input);
   this.validateOfferData(input);
 
   const reviewStatus =
@@ -60,13 +60,13 @@ export class OffersService {
   return this.offersRepository.createOffer({
     requestId,
     workerId,
-    estimatedAmount,
+    ...pricing,
     requiresVisit: input.requiresVisit,
     message: input.message?.trim() || null,
   });
 }
 
-  private resolveEstimatedAmount(input: CreateOfferDto): number {
+  private resolvePricing(input: CreateOfferDto) {
     if (input.hourlyEstimate) {
       if (input.estimatedAmount !== undefined) {
         throw new BadRequestException('Elige calcular por hora o ingresar un monto directo.');
@@ -76,7 +76,14 @@ export class OffersService {
       const rateInCents = Math.round(hourlyRate * 100);
       const hundredthsOfAnHour = Math.round(estimatedHours * 100);
       const laborInCents = Math.floor((rateInCents * hundredthsOfAnHour + 50) / 100);
-      return (laborInCents + Math.round(materialCost * 100)) / 100;
+      const materialsInCents = Math.round(materialCost * 100);
+      return {
+        estimatedAmount: (laborInCents + materialsInCents) / 100,
+        breakdown: {
+          laborAmount: laborInCents / 100,
+          materialAmount: materialsInCents / 100,
+        },
+      };
     }
 
     if (
@@ -86,7 +93,7 @@ export class OffersService {
     ) {
       throw new BadRequestException('Ingresa un monto estimado o calcula el precio por hora.');
     }
-    return input.estimatedAmount;
+    return { estimatedAmount: input.estimatedAmount };
   }
 
   private validateOfferData(input: CreateOfferDto): void {
