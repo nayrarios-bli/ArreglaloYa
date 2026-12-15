@@ -70,3 +70,8 @@ button:disabled {
   .worker-profile { padding: .85rem; }
   button { min-height: 44px; }
 }
+
+.offer-pricing { display: grid; gap: 0.45rem; }
+.offer-pricing div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 1rem; }
+.offer-pricing div:last-child { border-top: 1px solid var(--ay-border); padding-top: 0.45rem; }
+.offer-pricing dd { margin: 0; }

@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -12,6 +13,7 @@ import {
 @Component({
   selector: 'app-client-offers-page',
   standalone: true,
+  imports: [DecimalPipe],
   templateUrl: './client-offers.page.html',
   styleUrl: './client-offers.page.css',
 })

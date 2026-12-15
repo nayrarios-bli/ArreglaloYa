@@ -1,38 +1,73 @@
 <section class="offer-card">
   <h2>Presentar oferta</h2>
   <p class="intro">
-    Ingresa tu cotización estimada e indica si necesitas realizar una visita
-    previa.
+    Calcula el monto que verá el cliente e indica si necesitas una visita previa.
   </p>
 
   <form [formGroup]="offerForm" (ngSubmit)="submit()" novalidate>
-    <div class="field">
-      <label for="estimatedAmount">Monto estimado (Bs.)</label>
+    <fieldset class="field">
+      <legend>Cómo estimar el monto</legend>
+      <label class="radio-option">
+        <input type="radio" formControlName="pricingMode" value="hourly" />
+        Calcular por hora
+      </label>
+      <label class="radio-option">
+        <input type="radio" formControlName="pricingMode" value="direct" />
+        Ingresar monto directo
+      </label>
+    </fieldset>
 
-      <input
-        id="estimatedAmount"
-        type="number"
-        min="0"
-        step="0.01"
-        formControlName="estimatedAmount"
-        placeholder="Ej.: 250.00"
-        aria-describedby="amount-error"
-      />
+    @if (offerForm.controls.pricingMode.value === 'hourly') {
+      <div class="field">
+        <label for="hourlyRate">Precio base por hora (Bs)</label>
+        <input id="hourlyRate" type="number" inputmode="decimal" min="0.01"
+          max="100000" step="0.01" formControlName="hourlyRate" />
+        @if (offerForm.controls.hourlyRate.touched && offerForm.controls.hourlyRate.invalid) {
+          <p class="error">Ingresa un precio entre Bs 0,01 y Bs 100 000, con hasta dos decimales.</p>
+        }
+      </div>
 
-      @if (
-        offerForm.controls.estimatedAmount.touched &&
-        offerForm.controls.estimatedAmount.hasError('required')
-      ) {
-        <p id="amount-error" class="error">Ingresa el monto estimado.</p>
-      } @else if (
-        offerForm.controls.estimatedAmount.touched &&
-        offerForm.controls.estimatedAmount.hasError('min')
-      ) {
-        <p id="amount-error" class="error">
-          El monto debe ser igual o mayor a cero.
-        </p>
-      }
-    </div>
+      <div class="field">
+        <label for="estimatedHours">Horas estimadas</label>
+        <input id="estimatedHours" type="number" inputmode="decimal" min="0.01"
+          max="1000" step="0.01" formControlName="estimatedHours" />
+        @if (offerForm.controls.estimatedHours.touched && offerForm.controls.estimatedHours.invalid) {
+          <p class="error">Ingresa entre 0,01 y 1 000 horas, con hasta dos decimales.</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="materialCost">Costo total de materiales (Bs, opcional)</label>
+        <input id="materialCost" type="number" inputmode="decimal" min="0"
+          max="100000" step="0.01" formControlName="materialCost"
+          aria-describedby="material-cost-hint" />
+        <small id="material-cost-hint">Si no hay materiales, déjalo vacío.</small>
+        @if (offerForm.controls.materialCost.touched && offerForm.controls.materialCost.invalid) {
+          <p class="error">Ingresa entre Bs 0 y Bs 100 000, con hasta dos decimales.</p>
+        }
+      </div>
+
+      <div class="preview" role="status">
+        @if (hourlyBreakdown; as breakdown) {
+          <dl class="price-breakdown">
+            <div><dt>Mano de obra</dt><dd>Bs {{ breakdown.labor | number:'1.2-2' }}</dd></div>
+            <div><dt>Materiales</dt><dd>Bs {{ breakdown.materials | number:'1.2-2' }}</dd></div>
+            <div><dt><strong>Total estimado</strong></dt><dd><strong>Bs {{ breakdown.total | number:'1.2-2' }}</strong></dd></div>
+          </dl>
+        } @else {
+          Completa los datos de la estimación para ver el total.
+        }
+      </div>
+    } @else {
+      <div class="field">
+        <label for="estimatedAmount">Monto estimado (Bs)</label>
+        <input id="estimatedAmount" type="number" inputmode="decimal" min="0"
+          max="9999999999.99" step="0.01" formControlName="estimatedAmount" />
+        @if (offerForm.controls.estimatedAmount.touched && offerForm.controls.estimatedAmount.invalid) {
+          <p class="error">Ingresa un monto válido, con hasta dos decimales.</p>
+        }
+      </div>
+    }
 
     <fieldset class="field">
       <legend>¿Requiere visita previa?</legend>

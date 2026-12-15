@@ -90,6 +90,11 @@ button:hover {
   background: #f2f4f7;
 }
 
+.price-breakdown { display: grid; gap: 0.45rem; margin: 0; }
+.price-breakdown div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 1rem; }
+.price-breakdown div:last-child { border-top: 1px solid var(--ay-border); padding-top: 0.45rem; }
+.price-breakdown dd { margin: 0; }
+
 @media (max-width: 600px) {
   .offer-card { width: min(100% - 1.25rem, 620px); margin: 1rem auto; padding: 1rem; }
   button { min-height: 44px; }

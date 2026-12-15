@@ -2,7 +2,11 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../../core/api-url.js';
-import { OfferDraft } from './offer-form.component';
+export type OfferPricing =
+  | { estimatedAmount: number; hourlyEstimate?: never }
+  | { hourlyEstimate: { hourlyRate: number; estimatedHours: number; materialCost?: number }; estimatedAmount?: never };
+
+type OfferDraft = OfferPricing & { requiresVisit: boolean; message: string };
 
 export interface CreatedOffer {
   id: string;
@@ -20,6 +24,8 @@ export interface RequestOffer {
   request_id: string;
   worker_id: string;
   estimated_amount: number | null;
+  labor_amount?: number | null;
+  material_amount?: number | null;
   requires_visit: boolean;
   message: string | null;
   status: string;
@@ -54,13 +60,8 @@ export class OffersApiService {
       Authorization: `Bearer ${accessToken}`,
     });
 
-    const body = {
-      estimatedAmount: offer.estimatedAmount,
-      requiresVisit: offer.requiresVisit,
-      ...(offer.message.trim()
-        ? { message: offer.message.trim() }
-        : {}),
-    };
+    const { message, ...details } = offer;
+    const body = { ...details, ...(message.trim() ? { message: message.trim() } : {}) };
 
     return this.http.post<CreatedOffer>(
       `${API_URL}/requests/${encodeURIComponent(requestId)}/offers`,
