@@ -54,6 +54,27 @@
                     <span>{{ formatDate(s.scheduled_start) }} – {{ formatDate(s.scheduled_end) }}</span>
                   </div>
                 }
+                <section class="summary-panel">
+                  <button
+                    type="button"
+                    class="summary-button"
+                    [disabled]="copyingId() !== null"
+                    (click)="copySummary(s.id)"
+                  >
+                    {{ copyingId() === s.id ? 'Generando resumen…' : 'Copiar resumen' }}
+                  </button>
+                  @if (summaryFor() === s.id) {
+                    @if (summaryError()) {
+                      <p class="summary-error" role="alert">{{ summaryError() }}</p>
+                    }
+                    @if (summaryMessage()) {
+                      <p class="summary-ok" role="status">{{ summaryMessage() }}</p>
+                    }
+                    @if (summaryText()) {
+                      <pre class="summary-text">{{ summaryText() }}</pre>
+                    }
+                  }
+                </section>
                 @if (s.status !== 'cancelled') {
                   <app-whatsapp-link [phone]="s.contact_phone" [message]="'Hola, te contacto por el servicio: ' + s.title" />
                 }

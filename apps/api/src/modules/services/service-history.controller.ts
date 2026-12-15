@@ -16,6 +16,12 @@ export class ServiceHistoryController {
   @Roles('client', 'worker')
   listMine(@Req() req: AuthRequest) { return this.services.listMine(req.user.id); }
 
+  @Get(':serviceId/summary')
+  @Roles('client', 'worker')
+  getSummary(@Req() req: AuthRequest, @Param('serviceId', ParseUUIDPipe) serviceId: string) {
+    return this.services.getSummary(serviceId, req.user.id);
+  }
+
   @Post(':serviceId/completion-code')
   @Roles('client')
   issueCode(@Req() req: AuthRequest, @Param('serviceId', ParseUUIDPipe) serviceId: string) {

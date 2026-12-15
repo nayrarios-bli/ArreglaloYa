@@ -44,6 +44,11 @@ interface ServiceItem {
   offer: { requires_visit: boolean } | null;
 }
 
+// Respuesta de GET /services/:id/summary (resumen compartible).
+interface ServiceSummaryResponse {
+  text: string;
+}
+
 @Component({
   selector: 'app-service-status-list',
   standalone: true,
@@ -73,6 +78,13 @@ export class ServiceStatusList implements OnInit {
   readonly actionError = signal('');
   readonly busy = signal(false);
 
+  // Resumen compartible: se muestra solo en el servicio donde se pidió.
+  readonly summaryFor = signal<string | null>(null);
+  readonly summaryText = signal('');
+  readonly summaryMessage = signal('');
+  readonly summaryError = signal('');
+  readonly copyingId = signal<string | null>(null);
+
   ngOnInit(): void {
     const token = this.auth.getAccessToken();
     if (!token) { this.loading.set(false); this.error.set('Inicia sesión para consultar tus servicios.'); return; }
@@ -90,6 +102,53 @@ export class ServiceStatusList implements OnInit {
     if (this.busy()) return;
     this.openId.update((current) => (current === id ? null : id));
     this.actionError.set('');
+    this.clearSummary();
+  }
+
+  copySummary(id: string) {
+    if (this.copyingId()) return;
+    this.clearSummary();
+    this.summaryFor.set(id);
+    if (!this.auth.getAccessToken()) {
+      this.summaryError.set('Inicia sesión para generar el resumen.');
+      return;
+    }
+    this.copyingId.set(id);
+    this.http.get<ServiceSummaryResponse>(`${API_URL}/services/${id}/summary`, { headers: this.headers() }).subscribe({
+      next: ({ text }) => {
+        if (!text?.trim()) {
+          this.copyingId.set(null);
+          this.summaryError.set('No hay información disponible para generar el resumen.');
+          return;
+        }
+        this.summaryText.set(text);
+        void this.copyToClipboard(text);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.copyingId.set(null);
+        this.summaryError.set(error.error?.message ?? 'No se pudo generar el resumen.');
+      },
+    });
+  }
+
+  private async copyToClipboard(text: string) {
+    try {
+      if (!navigator.clipboard) throw new Error('Portapapeles no disponible');
+      await navigator.clipboard.writeText(text);
+      this.summaryMessage.set('Resumen copiado. Ya puedes pegarlo en WhatsApp, correo u otra aplicación.');
+    } catch {
+      // Si el navegador no permite copiar, el texto queda visible para copiarlo a mano.
+      this.summaryMessage.set('No se pudo copiar automáticamente. Selecciona el texto de abajo y cópialo.');
+    } finally {
+      this.copyingId.set(null);
+    }
+  }
+
+  private clearSummary() {
+    this.summaryFor.set(null);
+    this.summaryText.set('');
+    this.summaryMessage.set('');
+    this.summaryError.set('');
   }
 
   private headers() {

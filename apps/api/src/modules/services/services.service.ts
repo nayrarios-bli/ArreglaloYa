@@ -10,6 +10,68 @@ export function canShareContact(status: string): boolean {
   return CONTACT_STATUSES.includes(status);
 }
 
+// Resumen compartible del servicio: textos que se muestran en el resumen.
+const SUMMARY_STATUS_LABELS: Record<string, string> = {
+  scheduled: 'Programado',
+  in_progress: 'En curso',
+  completed: 'Finalizado',
+  cancelled: 'Cancelado',
+};
+
+const SUMMARY_DATE = new Intl.DateTimeFormat('es-BO', {
+  timeZone: 'America/La_Paz',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+const SUMMARY_TIME = new Intl.DateTimeFormat('es-BO', {
+  timeZone: 'America/La_Paz',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export interface ServiceSummaryData {
+  title: string;
+  category: string;
+  status: string;
+  scheduledStart: string | null;
+  scheduledEnd: string | null;
+  finalAmount: number | string | null;
+}
+
+// Regla del resumen: si falta el horario o el precio, se indica en vez de dejarlo vacío.
+// No incluye teléfono ni dirección, porque el resumen se comparte fuera de la plataforma.
+export function buildServiceSummary(data: ServiceSummaryData): string {
+  const status = SUMMARY_STATUS_LABELS[data.status] ?? data.status;
+  return [
+    'Resumen del servicio - ArreglaloYa',
+    `Servicio: ${data.title} (${data.category})`,
+    `Estado: ${status}`,
+    `Fecha: ${formatSummaryDate(data.scheduledStart, data.scheduledEnd)}`,
+    `Precio: ${formatSummaryPrice(data.finalAmount)}`,
+  ].join('\n');
+}
+
+function formatSummaryDate(start: string | null, end: string | null): string {
+  if (!start || !end) return 'Por acordar';
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return 'Por acordar';
+  const day = SUMMARY_DATE.format(startDate);
+  const endDay = SUMMARY_DATE.format(endDate);
+  const range = `${SUMMARY_TIME.format(startDate)} - ${SUMMARY_TIME.format(endDate)}`;
+  return day === endDay ? `${day}, ${range}` : `${day} ${SUMMARY_TIME.format(startDate)} - ${endDay} ${SUMMARY_TIME.format(endDate)}`;
+}
+
+function formatSummaryPrice(value: number | string | null): string {
+  if (value === null || value === '') return 'Por definir';
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return 'Por definir';
+  return `Bs ${amount.toFixed(2)}`;
+}
+
 @Injectable()
 export class ServicesService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -160,6 +222,49 @@ export class ServicesService {
     }
     if (error || !data) throw new InternalServerErrorException('No se pudo generar el código.');
     return { code, expiresAt: data };
+  }
+
+  // Resumen compartible: solo el cliente o el trabajador del servicio pueden generarlo.
+  async getSummary(serviceId: string, userId: string) {
+    const db = this.supabase.admin;
+    const { data: service, error } = await db
+      .from('services')
+      .select('id, request_id, client_id, worker_id, status, scheduled_start, scheduled_end, final_amount')
+      .eq('id', serviceId)
+      .maybeSingle();
+    if (error) throw new InternalServerErrorException('No se pudo consultar el servicio.');
+    // Si no existe o no participa, responde lo mismo para no revelar servicios ajenos.
+    if (!service || (service.client_id !== userId && service.worker_id !== userId)) {
+      throw new NotFoundException('No se encontró el servicio.');
+    }
+
+    const { data: request, error: requestError } = await db
+      .from('repair_requests')
+      .select('title, category_id')
+      .eq('id', service.request_id)
+      .maybeSingle();
+    if (requestError) throw new InternalServerErrorException('No se pudo consultar la solicitud.');
+
+    let category = 'Sin categoría';
+    if (request?.category_id) {
+      const { data: categoryRow, error: categoryError } = await db
+        .from('categories')
+        .select('name')
+        .eq('id', request.category_id)
+        .maybeSingle();
+      if (categoryError) throw new InternalServerErrorException('No se pudo consultar la categoría.');
+      category = categoryRow?.name ?? category;
+    }
+
+    const summary: ServiceSummaryData = {
+      title: request?.title?.trim() || 'Servicio',
+      category,
+      status: service.status,
+      scheduledStart: service.scheduled_start,
+      scheduledEnd: service.scheduled_end,
+      finalAmount: service.final_amount,
+    };
+    return { serviceId: service.id, ...summary, text: buildServiceSummary(summary) };
   }
 
   private digestCompletionCode(serviceId: string, code: string): string {

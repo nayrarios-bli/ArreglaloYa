@@ -83,3 +83,35 @@
   .service-action-panel { justify-items: stretch; }
   .service-action-panel .details-link { width: 100%; box-sizing: border-box; text-align: center; }
 }
+
+/* Resumen compartible del servicio */
+.summary-panel { display: grid; gap: .5rem; justify-items: start; margin: .9rem 0; }
+.summary-button {
+  border: 1px solid #ccdbcf;
+  border-radius: 10px;
+  background: #287b60;
+  color: #fff;
+  padding: .65rem .9rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.summary-button:hover:not(:disabled) { background: #1f654d; }
+.summary-button:disabled { opacity: .6; cursor: default; }
+.summary-ok, .summary-error { margin: 0; font-size: .85rem; }
+.summary-ok { color: #1e6a4a; }
+.summary-error { color: #a33a2b; }
+.summary-text {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: .8rem 1rem;
+  border: 1px solid #dce5dc;
+  border-radius: 12px;
+  background: #fff;
+  color: #244e3c;
+  font: inherit;
+  font-size: .85rem;
+  white-space: pre-wrap;
+  user-select: all;
+}
