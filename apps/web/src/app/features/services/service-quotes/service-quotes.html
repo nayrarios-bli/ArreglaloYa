@@ -47,6 +47,14 @@
       } @empty {
         <p>Aún no hay cotizaciones para este servicio.</p>
       }
+      @if (discountAmount() > 0 && quotes().some((q) => q.quote_type === 'final' && q.decision === 'accepted')) {
+        <div class="discount-summary">
+          <strong>Descuento primera contratación</strong>
+          <span>
+            -{{ discountPercentage() }}% = -Bs {{ discountAmount().toFixed(2) }}
+          </span>
+        </div>
+      }
     </article>
 
     @if (isWorker() && active()) {

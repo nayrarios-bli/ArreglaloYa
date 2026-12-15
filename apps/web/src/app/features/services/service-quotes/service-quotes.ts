@@ -40,6 +40,8 @@ export class ServiceQuotes {
   readonly isWorker = input.required<boolean>();
   readonly active = input.required<boolean>();
   readonly requiresVisit = input.required<boolean>();
+  readonly discountPercentage = input<number>(0);
+  readonly discountAmount = input<number>(0);
   readonly quoteDecided = output<void>();
 
   readonly quotes = signal<Quote[]>([]);

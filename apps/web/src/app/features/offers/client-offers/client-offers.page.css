@@ -64,6 +64,17 @@ button:disabled {
   color: #027a48;
 }
 
+.discount {
+  display: inline-block;
+  margin-top: .5rem;
+  padding: .5rem .75rem;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #713f12;
+  font-weight: 600;
+  font-size: .9rem;
+}
+
 @media (max-width: 600px) {
   .offers-page { width: min(100% - 1.25rem, 760px); margin: 1rem auto; }
   .offer-card { padding: 1rem; }

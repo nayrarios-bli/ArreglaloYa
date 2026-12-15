@@ -55,6 +55,9 @@
 .review-link { background: #287b60; color: #fff; }
 .review-link:hover { background: #1f654d; }
 .scheduled-summary { display: grid; gap: .25rem; margin: .9rem 0; padding: .8rem 1rem; border-radius: 12px; background: #eff7f0; color: #244e3c; font-size: .9rem; }
+.discount-summary { display: grid; gap: .25rem; margin: .9rem 0; padding: .8rem 1rem; border-radius: 12px; background: #fef3c7; color: #713f12; font-size: .9rem; }
+.discount-summary strong { font-size: .85rem; opacity: .85; }
+.discount-summary span { font-weight: 700; }
 .service-action-panel {
   display: grid;
   gap: .65rem;

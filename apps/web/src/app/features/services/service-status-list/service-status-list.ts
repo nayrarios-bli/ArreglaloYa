@@ -40,6 +40,8 @@ interface ServiceItem {
   scheduled_start: string | null;
   scheduled_end: string | null;
   final_amount: number | string | null;
+  discount_percentage: number;
+  discount_amount: number;
   history: StatusEvent[];
   offer: { requires_visit: boolean } | null;
 }
