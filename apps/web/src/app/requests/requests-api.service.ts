@@ -49,15 +49,6 @@ export interface UploadedRequestAttachment {
 export class RequestsApiService {
   private readonly http = inject(HttpClient);
 
-  estimateBudget(
-    payload: { hourlyRate: number; estimatedHours: number },
-    accessToken: string,
-  ): Observable<{ estimatedAmount: number }> {
-    return this.http.post<{ estimatedAmount: number }>(`${API_URL}/requests/budget-estimate`, payload, {
-      headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }),
-    });
-  }
-
   getMyRequests(accessToken: string): Observable<ClientRequestSummary[]> {
     return this.http.get<ClientRequestSummary[]>(`${API_URL}/requests/mine`, {
       headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }),

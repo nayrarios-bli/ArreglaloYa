@@ -10,7 +10,6 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
-import { BudgetEstimator } from './budget-estimator.js';
 import {
   CatalogApiService,
   type CatalogCategory,
@@ -28,7 +27,7 @@ const ALLOWED_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, BudgetEstimator],
+  imports: [ReactiveFormsModule, RouterLink],
   selector: 'app-request-create-page',
   styleUrl: './request-create.page.css',
   templateUrl: './request-create.page.html',

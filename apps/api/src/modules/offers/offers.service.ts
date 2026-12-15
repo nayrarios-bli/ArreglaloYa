@@ -22,6 +22,7 @@ export class OffersService {
   workerId: string,
   input: CreateOfferDto,
 ): Promise<CreatedOffer> {
+  const estimatedAmount = this.resolveEstimatedAmount(input);
   this.validateOfferData(input);
 
   const reviewStatus =
@@ -59,23 +60,35 @@ export class OffersService {
   return this.offersRepository.createOffer({
     requestId,
     workerId,
-    estimatedAmount: input.estimatedAmount,
+    estimatedAmount,
     requiresVisit: input.requiresVisit,
     message: input.message?.trim() || null,
   });
 }
 
-  private validateOfferData(input: CreateOfferDto): void {
+  private resolveEstimatedAmount(input: CreateOfferDto): number {
+    if (input.hourlyEstimate) {
+      if (input.estimatedAmount !== undefined) {
+        throw new BadRequestException('Elige calcular por hora o ingresar un monto directo.');
+      }
+
+      const { hourlyRate, estimatedHours } = input.hourlyEstimate;
+      const rateInCents = Math.round(hourlyRate * 100);
+      const hundredthsOfAnHour = Math.round(estimatedHours * 100);
+      return Math.floor((rateInCents * hundredthsOfAnHour + 50) / 100) / 100;
+    }
+
     if (
       typeof input.estimatedAmount !== 'number' ||
       !Number.isFinite(input.estimatedAmount) ||
       input.estimatedAmount < 0
     ) {
-      throw new BadRequestException(
-        'El monto estimado debe ser un número igual o mayor a cero.',
-      );
+      throw new BadRequestException('Ingresa un monto estimado o calcula el precio por hora.');
     }
+    return input.estimatedAmount;
+  }
 
+  private validateOfferData(input: CreateOfferDto): void {
     if (typeof input.requiresVisit !== 'boolean') {
       throw new BadRequestException(
         'Indica si la oferta requiere una visita previa.',
