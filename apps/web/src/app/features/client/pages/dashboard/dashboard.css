@@ -837,10 +837,6 @@
 
   .hero {
     grid-template-columns: 1fr;
-  }
-
-  .hero {
-    grid-template-columns: 1fr;
     padding: 42px 25px 10px;
   }
 
@@ -880,11 +876,6 @@
 
   .account-card {
     min-height: 205px;
-  }
-
-  .budget-card {
-    min-height: 0;
-    padding-top: 20px;
   }
 }
 
