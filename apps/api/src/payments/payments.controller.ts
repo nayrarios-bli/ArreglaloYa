@@ -14,6 +14,8 @@ import type { AppRole } from '../modules/auth/decorators/roles.decorator.js';
 import { RolesGuard } from '../modules/auth/guards/roles.guard.js';
 import { SupabaseAuthGuard } from '../modules/auth/guards/supabase-auth.guard.js';
 import { PaymentsService } from './payments.service.js';
+import { Put } from '@nestjs/common';
+import { BudgetService } from './budget.service.js';
 
 interface AuthenticatedRequest extends Request {
   user: { id: string };
@@ -63,5 +65,25 @@ export class PaymentsController {
       request.userRole,
       body,
     );
+  }
+}
+@Controller('payments')
+@UseGuards(SupabaseAuthGuard, RolesGuard)
+export class PaymentsBudgetController {
+  constructor(private readonly budget: BudgetService) {}
+
+  @Get('budget/me')
+  @Roles('client')
+  getMyBudget(@Req() request: AuthenticatedRequest) {
+    return this.budget.getMonthlySummary(request.user.id);
+  }
+
+  @Put('budget/me')
+  @Roles('client')
+  upsertMyBudget(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    return this.budget.upsertMonthlyBudget(request.user.id, body);
   }
 }

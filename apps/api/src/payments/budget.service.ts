@@ -16,13 +16,11 @@ interface BudgetRow {
   updated_at: string;
 }
 
-interface ServiceRow {
+interface ServiceWithPaidIntent {
   id: string;
-}
-
-interface PaidIntentRow {
-  id: string;
-  amount: number | string;
+  service_payment_intents: Array<{
+    amount: number | string;
+  }> | null;
 }
 
 interface ExpenseSummary {
@@ -76,7 +74,6 @@ export class BudgetService {
       this.fail('No se pudo guardar el presupuesto mensual.');
     }
 
-    // La respuesta del PUT incluye el presupuesto actualizado y el resumen.
     const expenses = await this.getCurrentMonthExpenses(clientId);
 
     return this.buildSummary(data as BudgetRow, expenses);
@@ -91,73 +88,43 @@ export class BudgetService {
     let lastServiceId: string | null = null;
 
     while (true) {
-      let servicesQuery = this.supabase.admin
+      let query = this.supabase.admin
         .from('services')
-        .select('id')
+        .select('id, service_payment_intents!inner(amount)')
         .eq('client_id', clientId)
+        .eq('service_payment_intents.status', 'paid')
+        .gte('service_payment_intents.paid_at', start.toISOString())
+        .lt('service_payment_intents.paid_at', end.toISOString())
         .order('id', { ascending: true })
         .limit(PAGE_SIZE);
 
       if (lastServiceId) {
-        servicesQuery = servicesQuery.gt('id', lastServiceId);
+        query = query.gt('id', lastServiceId);
       }
 
-      const { data: services, error: servicesError } =
-        await servicesQuery;
+      const { data, error } = await query;
 
-      if (servicesError) {
-        this.fail('No se pudieron consultar los servicios del cliente.');
+      if (error) {
+        this.fail('No se pudieron consultar los pagos pagados del mes.');
       }
 
-      const serviceRows = (services ?? []) as ServiceRow[];
+      const rows = (data ?? []) as ServiceWithPaidIntent[];
 
-      if (serviceRows.length === 0) {
+      if (rows.length === 0) {
         break;
       }
 
-      const serviceIds = serviceRows.map((service) => service.id);
-      lastServiceId = serviceRows[serviceRows.length - 1].id;
-
-      let lastPaymentId: string | null = null;
-
-      while (true) {
-        let paymentsQuery = this.supabase.admin
-          .from('service_payment_intents')
-          .select('id, amount')
-          .in('service_id', serviceIds)
-          .eq('status', 'paid')
-          .gte('paid_at', start.toISOString())
-          .lt('paid_at', end.toISOString())
-          .order('id', { ascending: true })
-          .limit(PAGE_SIZE);
-
-        if (lastPaymentId) {
-          paymentsQuery = paymentsQuery.gt('id', lastPaymentId);
-        }
-
-        const { data: payments, error: paymentsError } =
-          await paymentsQuery;
-
-        if (paymentsError) {
-          this.fail('No se pudieron consultar los pagos pagados del mes.');
-        }
-
-        const paymentRows = (payments ?? []) as PaidIntentRow[];
-
-        if (paymentRows.length === 0) {
-          break;
-        }
-
-        for (const payment of paymentRows) {
+      for (const service of rows) {
+        for (const payment of service.service_payment_intents ?? []) {
           totalCents = addIntegerStrings(
             totalCents,
             decimalToCents(payment.amount),
           );
+          paidPaymentCount += 1;
         }
-
-        paidPaymentCount += paymentRows.length;
-        lastPaymentId = paymentRows[paymentRows.length - 1].id;
       }
+
+      lastServiceId = rows[rows.length - 1].id;
     }
 
     return { cents: totalCents, paidPaymentCount, start, end };
